@@ -109,40 +109,105 @@ export function QueueBoardTable({
   rows,
   problemNumbers,
   banner,
+  updatedAt,
+  title,
 }: {
   rows: BoardRow[];
   problemNumbers: number[];
   banner?: string | null;
+  /** ISO time of the last data refresh; the "last updated" pill is hidden when absent/invalid. */
+  updatedAt?: string | null;
+  /** Heading shown on the banner's first line, above the session line. */
+  title?: string;
 }) {
   const t = useT();
+  const updatedTime =
+    updatedAt && !Number.isNaN(new Date(updatedAt).getTime())
+      ? formatBoardTime(updatedAt)
+      : null;
   const legend = [
     {
       label: "waiting",
-      dot: "bg-yellow-400",
+      dot: "bg-white ring-1 ring-inset ring-[#f0cfae]",
       hint: "not_yet_started_waiting_for_a_judge",
     },
-    { label: "in_progress", dot: "bg-blue-500", hint: "a_judge_is_grading_now" },
-    { label: "done", dot: "bg-green-500", hint: "grading_finished" },
+    { label: "in_progress", dot: "bg-[#7fdc92]", hint: "a_judge_is_grading_now" },
+    { label: "done", dot: "bg-[#8fb4ff]", hint: "grading_finished" },
   ];
   return (
     <div>
-      <ul
-        className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-700"
-        aria-label="legend"
-      >
-        {legend.map((l) => (
-          <li key={l.label} className="flex items-center gap-2">
-            <span className={`h-3.5 w-3.5 rounded-md ${l.dot}`} />
-            <span className="font-semibold text-ink-900">{t(l.label)}</span>
-            <span className="text-ink-500">· {t(l.hint)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[320px] table-fixed border-collapse text-[13px] leading-snug sm:text-[17px]">
+      <div className="@container overflow-hidden rounded-[32px] bg-[#fff3e4] p-2 shadow-[0_18px_40px_-14px_rgba(247,140,60,0.45),0_2px_0_rgba(255,255,255,0.9)_inset] ring-1 ring-white/80 sm:p-3">
+        <table className="w-full table-fixed border-separate border-spacing-1.5 text-[13px] leading-snug sm:border-spacing-2 sm:text-[15px]">
           <thead>
             <tr>
-              <th className="w-[13%] border border-[var(--qb-line)] bg-[var(--qb-head)] px-1 py-3 text-center text-[14px] font-semibold text-ink-900 sm:w-[19%] sm:px-2 sm:text-[17px]">
+              <th
+                colSpan={problemNumbers.length + 1}
+                className="relative p-0 text-left font-bold text-white"
+              >
+                {/* bleeds over the card padding + cell spacing so the banner sits flush with the card's rounded border */}
+                <div className="relative -mx-[14px] -mt-[14px] space-y-3 overflow-hidden rounded-b-[22px] rounded-t-[32px] bg-[linear-gradient(100deg,#f77100_0%,#ff8a1f_42%,#ffc796_72%,#fff1e2_100%)] px-5 py-4 sm:-mx-5 sm:-mt-5 sm:px-7 sm:py-5">
+                {/* soft curved highlight, like the poster's swoosh */}
+                <svg
+                  viewBox="0 0 400 80"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  <path d="M0 80 C 120 70, 220 10, 400 0 L400 80 Z" fill="#fff" fillOpacity="0.16" />
+                </svg>
+
+                <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/30 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.5)] sm:h-12 sm:w-12"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                      </svg>
+                    </span>
+                    <div className="min-w-0">
+                      {title && (
+                        <h2 className="text-[17px] font-extrabold leading-tight drop-shadow-[0_1px_2px_rgba(150,60,0,0.35)] sm:text-[24px]">
+                          {title}
+                        </h2>
+                      )}
+                      <p
+                        className={
+                          title
+                            ? "mt-0.5 text-[12px] font-semibold leading-snug text-white/95 sm:text-[15px]"
+                            : "text-[14px] leading-snug drop-shadow-[0_1px_2px_rgba(150,60,0,0.35)] sm:text-[19px]"
+                        }
+                      >
+                        {banner}
+                      </p>
+                      {updatedTime && (
+                        <p className="mt-0.5 text-[12px] font-medium text-white/90 sm:text-[13px]">
+                          {t("last_updated_at", { time: updatedTime })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <ul
+                      className="flex items-center gap-x-4 rounded-full bg-white/90 px-4 py-2 text-[12px] font-semibold text-ink-900 shadow-[0_6px_16px_-8px_rgba(150,60,0,0.5)] sm:gap-x-5 sm:px-5"
+                      aria-label="legend"
+                    >
+                      {legend.map((l) => (
+                        <li key={l.label} className="flex items-center gap-1.5" title={t(l.hint)}>
+                          <span className={`h-3 w-3 rounded-full shadow-[0_1px_4px_rgba(247,113,0,0.45)] ${l.dot}`} />
+                          {t(l.label)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                </div>
+              </th>
+            </tr>
+            <tr>
+              <th className="sticky left-0 top-0 z-30 w-[15%] rounded-xl bg-gradient-to-b from-[#ff9a33] to-[#ff8412] px-0.5 py-3 text-center text-[10px] font-semibold uppercase tracking-wide text-white shadow-[0_6px_14px_-6px_rgba(247,113,0,0.6)] sm:w-[14%] sm:px-2 sm:text-[13px]">
                 slot
                 <br />
                 {t("start")}
@@ -150,27 +215,22 @@ export function QueueBoardTable({
               {problemNumbers.map((p) => (
                 <th
                   key={p}
-                  className="border border-[var(--qb-line)] bg-[var(--qb-head)] px-1 py-3 text-center text-[14px] font-semibold text-ink-900 sm:px-2 sm:text-[17px]"
+                  className={`sticky top-0 z-20 rounded-xl px-1 py-3 text-center text-[13px] font-bold sm:px-2 sm:text-[16px] bg-gradient-to-b from-[#ff9a33] to-[#ff8412] text-white shadow-[0_6px_14px_-6px_rgba(247,113,0,0.6)]`}
                 >
                   {t("problem_n", { n: p })}
                 </th>
               ))}
             </tr>
-            {banner && (
-              <tr>
-                <th
-                  colSpan={problemNumbers.length + 1}
-                  className="border border-[var(--qb-line)] bg-[var(--qb-head)] px-3 py-2.5 text-left text-[14px] font-semibold text-[var(--qb-banner-fg)] sm:text-[17px]"
-                >
-                  {banner}
-                </th>
-              </tr>
-            )}
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.key}>
-                <td className="border border-[var(--qb-line)] px-1 py-2 align-middle tabular-nums text-ink-900 sm:px-2">
+              <tr key={row.key} className="group">
+                <td
+                  className={`sticky left-0 z-10 rounded-2xl bg-white px-1 py-3 text-center align-middle text-[14px] tabular-nums shadow-[0_6px_14px_-8px_rgba(247,140,60,0.5),inset_0_-2px_0_rgba(247,140,60,0.06)] sm:px-2 sm:text-[17px] ${
+                    row.label.endsWith(":00")
+                      ? "font-bold text-ink-900"
+                      : "font-bold text-ink-900"
+                  }`}>
                   {row.label}
                 </td>
                 {problemNumbers.map((p) => {
@@ -181,36 +241,42 @@ export function QueueBoardTable({
                     <td
                       key={p}
                       data-status={cell?.status}
-                      className={`border border-[var(--qb-line)] px-[3px] py-2 align-middle sm:px-2 ${
+                      className={`overflow-hidden rounded-xl px-0.5 py-3 align-middle shadow-[0_8px_16px_-8px_rgba(247,113,0,0.3)] transition-[background-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_10px_20px_-8px_rgba(247,113,0,0.45)] sm:px-3 ${
                         active
-                          ? "bg-[var(--qb-active)] shadow-[inset_4px_0_0_#3b82f6]"
+                          ? "bg-[var(--qb-active)]"
                           : done
-                            ? "bg-green-50"
+                            ? "bg-[var(--qb-done-bg)]"
                             : cell
-                              ? "bg-yellow-50"
-                              : ""
+                              ? "bg-white hover:bg-[#fff7ef]"
+                              : "bg-[#faf5ef]"
                       }`}
                     >
                       {cell ? (
-                        <div
-                          className={
-                            done ? "text-[var(--qb-done)]" : "text-ink-900"
-                          }
-                        >
-                          <div className="flex items-center gap-1.5 text-[12px] font-bold tracking-tight sm:text-[17px] sm:tracking-normal">
+                        <div className="flex min-w-0 items-center justify-start gap-1.5 @[560px]:gap-2.5">
+                          <span className="hidden shrink-0 @[560px]:block">
                             <SchoolLogo
-                              code={cell.school.code}
-                              size={22}
-                              className={done ? "opacity-60" : ""}
-                            />
-                            {cell.school.code ?? cell.school.name}
+                            code={cell.school.code}
+                            size={26}
+                            className="shrink-0"
+                          />
+                          </span>
+                          <div
+                            className={`min-w-0 max-w-full flex-1 ${
+                              done ? "text-[var(--qb-done)]" : "text-ink-900"
+                            }`}
+                          >
+                            <div className="break-all text-left text-[clamp(9px,2.9cqw,18px)] font-bold leading-tight tracking-tighter @[560px]:text-[18px]">
+                              {cell.school.code ?? cell.school.name}
+                            </div>
+                            {row.time && (
+                              <div className="text-left text-[clamp(8px,2.4cqw,13px)] font-medium tabular-nums leading-tight text-ink-500">
+                                {row.time}
+                              </div>
+                            )}
                           </div>
-                          {row.time && (
-                            <div className="tabular-nums">{row.time}</div>
-                          )}
                         </div>
                       ) : (
-                        <span className="text-ink-300">-</span>
+                        <span className="block text-center text-ink-300">-</span>
                       )}
                     </td>
                   );

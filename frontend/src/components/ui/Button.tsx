@@ -17,7 +17,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   ghost: "text-ink-700 hover:bg-surface-sunken hover:text-ink-900 disabled:opacity-50",
   // Soft by default (a wall of solid red delete buttons is noisy); solid on hover.
   danger:
-    "border border-saed-200 bg-saed-50 text-saed-600 hover:border-saed-500 hover:bg-saed-500 hover:text-white disabled:opacity-50",
+    "border border-red-200 bg-red-50 text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white disabled:opacity-50",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

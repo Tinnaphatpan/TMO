@@ -32,7 +32,7 @@ export function SchoolLogo({
   className?: string;
 }) {
   const ext = code ? LOGO_EXT[code] : undefined;
-  const frame = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-black/10 ${className}`;
+  const frame = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white shadow-[0_2px_6px_-1px_rgba(96,150,240,0.4)] ${className}`;
   if (!code || !ext) {
     return (
       <span

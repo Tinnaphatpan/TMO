@@ -25,7 +25,7 @@ describe("audit-log formatting", () => {
   it("describes score changes and their subject", () => {
     const e = { ...base, changes: [{ fieldName: "value", oldValue: "5.00", newValue: "9.50" }], studentName: "สมชาย", schoolName: "A", problemNumber: 2 };
     expect(describeChange(e)).toBe("คะแนน 5 → 9.5");
-    expect(describeSubject(e)).toBe("นักเรียน สมชาย · โรงเรียน A · ข้อ 2");
+    expect(describeSubject(e)).toBe("นักเรียน สมชาย · ศูนย์ศึกษา A · ข้อ 2");
     expect(describeChange({ ...e, changes: [{ fieldName: "value", oldValue: null, newValue: "9.50" }] })).toBe("คะแนน 9.5");
     expect(describeSubject(base)).toBeNull();
   });

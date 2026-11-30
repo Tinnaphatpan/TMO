@@ -105,7 +105,7 @@ describe("Watermark", () => {
 describe("AppSidebar", () => {
   const nav = [
     { href: "/admin", label: "ภาพรวม" },
-    { href: "/admin/schools", label: "โรงเรียน" },
+    { href: "/admin/schools", label: "ศูนย์ศึกษา" },
   ];
 
   it("renders the title, nav links and page content", () => {
@@ -116,14 +116,14 @@ describe("AppSidebar", () => {
     );
     expect(screen.getByText("page body")).toBeInTheDocument();
     expect(screen.getAllByText("ผู้ดูแลระบบ").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "โรงเรียน" })[0]).toHaveAttribute("href", "/admin/schools");
+    expect(screen.getAllByRole("link", { name: "ศูนย์ศึกษา" })[0]).toHaveAttribute("href", "/admin/schools");
   });
 
   it("highlights only the longest matching prefix (/admin must not stay active on /admin/schools)", () => {
     pathname = "/admin/schools";
     render(<AppSidebar title="t" nav={nav}>x</AppSidebar>);
     const [home] = screen.getAllByRole("link", { name: "ภาพรวม" });
-    const [schools] = screen.getAllByRole("link", { name: "โรงเรียน" });
+    const [schools] = screen.getAllByRole("link", { name: "ศูนย์ศึกษา" });
     expect(schools.className).toContain("nav-active");
     expect(home.className).not.toContain("nav-active");
   });
@@ -150,7 +150,7 @@ describe("AppSidebar", () => {
     render(<AppSidebar title="t" nav={nav}>x</AppSidebar>);
     await userEvent.click(screen.getByRole("button", { name: "เมนู" }));
     const drawer = screen.getByRole("button", { name: "ปิดเมนู" }).parentElement!;
-    await userEvent.click(within(drawer).getByRole("link", { name: "โรงเรียน" }));
+    await userEvent.click(within(drawer).getByRole("link", { name: "ศูนย์ศึกษา" }));
     expect(screen.queryByRole("button", { name: "ปิดเมนู" })).toBeNull();
   });
 

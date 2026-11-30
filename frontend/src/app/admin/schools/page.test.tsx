@@ -40,22 +40,22 @@ describe("Admin schools page: add via confirm modal", () => {
     const addButton = await screen.findByRole("button", { name: "เพิ่ม" });
     expect(addButton).toBeDisabled();
 
-    await userEvent.type(screen.getByPlaceholderText("ชื่อโรงเรียน"), "School B");
+    await userEvent.type(screen.getByPlaceholderText("ชื่อศูนย์ศึกษา"), "School B");
     await userEvent.type(screen.getByPlaceholderText("รหัส (code)"), "B");
     await userEvent.click(addButton);
 
-    expect(await screen.findByText("เพิ่มโรงเรียน School B (B) ใช่หรือไม่?")).toBeInTheDocument();
+    expect(await screen.findByText("เพิ่มศูนย์ศึกษา School B (B) ใช่หรือไม่?")).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
     expect(post).toHaveBeenCalledWith("/admin/schools", { name: "School B", code: "B" });
-    expect(await screen.findByText("เพิ่มโรงเรียนสำเร็จ")).toBeInTheDocument();
+    expect(await screen.findByText("เพิ่มศูนย์ศึกษาสำเร็จ")).toBeInTheDocument();
   });
 
   it("does not post when the add confirmation is cancelled", async () => {
     mockList([]);
     render(<AdminSchoolsPage />);
-    await userEvent.type(await screen.findByPlaceholderText("ชื่อโรงเรียน"), "School B");
+    await userEvent.type(await screen.findByPlaceholderText("ชื่อศูนย์ศึกษา"), "School B");
     await userEvent.click(screen.getByRole("button", { name: "เพิ่ม" }));
     await userEvent.click(screen.getByRole("button", { name: "ยกเลิก" }));
 
@@ -72,7 +72,7 @@ describe("Admin schools page: edit via confirm modal", () => {
     const row = (await screen.findByText("School A")).closest("tr")!;
     await userEvent.click(within(row).getByRole("button", { name: "แก้ไข" }));
 
-    const nameInput = screen.getByPlaceholderText("ชื่อโรงเรียน") as HTMLInputElement;
+    const nameInput = screen.getByPlaceholderText("ชื่อศูนย์ศึกษา") as HTMLInputElement;
     expect(nameInput.value).toBe("School A");
     await userEvent.clear(nameInput);
     await userEvent.type(nameInput, "School A2");
@@ -83,7 +83,7 @@ describe("Admin schools page: edit via confirm modal", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
     expect(patch).toHaveBeenCalledWith("/admin/schools", { id: "sch-a", name: "School A2", code: "A" });
-    expect(await screen.findByText("แก้ไขโรงเรียนสำเร็จ")).toBeInTheDocument();
+    expect(await screen.findByText("แก้ไขศูนย์ศึกษาสำเร็จ")).toBeInTheDocument();
   });
 
   it("does not patch when the edit confirmation is cancelled", async () => {
@@ -116,7 +116,7 @@ describe("Admin schools page: delete via confirm modal", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
     expect(del).toHaveBeenCalledWith("/admin/schools", { params: { id: "sch-a" } });
-    expect(await screen.findByText("ลบโรงเรียนสำเร็จ")).toBeInTheDocument();
+    expect(await screen.findByText("ลบศูนย์ศึกษาสำเร็จ")).toBeInTheDocument();
   });
 
   it("shows the backend's refusal (e.g. still has queue items) and no success notice", async () => {
@@ -129,7 +129,7 @@ describe("Admin schools page: delete via confirm modal", () => {
     await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
 
     expect(await screen.findByText("ศูนย์นี้มีรายการคิวอยู่ ลบไม่ได้")).toBeInTheDocument();
-    expect(screen.queryByText("ลบโรงเรียนสำเร็จ")).toBeNull();
+    expect(screen.queryByText("ลบศูนย์ศึกษาสำเร็จ")).toBeNull();
   });
 
   it("does not delete when the delete confirmation is cancelled", async () => {

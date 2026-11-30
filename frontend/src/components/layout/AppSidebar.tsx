@@ -53,7 +53,7 @@ export function AppSidebar({ title, nav, children }: AppSidebarProps) {
             className={`touch-target flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 ease-out ${
               active
                 ? "nav-active text-white"
-                : "text-ink-300 hover:bg-white/10 hover:text-white"
+                : "text-[#98a2b3] hover:bg-white/10 hover:text-white"
             }`}
           >
             {Icon && <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden />}
@@ -70,7 +70,7 @@ export function AppSidebar({ title, nav, children }: AppSidebarProps) {
         <Brand title={t(title)} />
       </div>
       {links}
-      <div className="border-t border-white/10 p-3 [&_button]:w-full [&_button]:text-ink-300 [&_button:hover]:text-white">
+      <div className="border-t border-white/10 p-3 [&_button]:w-full [&_button]:text-[#98a2b3] [&_button:hover]:text-white">
         <div className="mb-2 px-1">
           <LocaleSwitcher tone="dark" />
         </div>
@@ -81,11 +81,11 @@ export function AppSidebar({ title, nav, children }: AppSidebarProps) {
 
   return (
     <div className="min-h-dvh bg-background md:flex">
-      <aside className="hidden w-60 shrink-0 flex-col bg-ink-900 md:sticky md:top-0 md:flex md:h-dvh md:self-start print:hidden">
+      <aside className="hidden w-60 shrink-0 flex-col bg-[#101828] md:sticky md:top-0 md:flex md:h-dvh md:self-start print:hidden">
         {panel}
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-ink-900 px-4 py-2.5 md:hidden print:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-[#101828] px-4 py-2.5 md:hidden print:hidden">
         <Brand title={t(title)} />
         <button
           type="button"
@@ -106,7 +106,7 @@ export function AppSidebar({ title, nav, children }: AppSidebarProps) {
             className="animate-fade-in absolute inset-0 bg-black/50"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-ink-900 shadow-[var(--shadow-pop)]">
+          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-[#101828] shadow-[var(--shadow-pop)]">
             {panel}
           </aside>
         </div>

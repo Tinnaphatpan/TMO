@@ -86,7 +86,7 @@ function formatThaiDate(iso: string, t: Tr): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(t("en_gb"));
 }
 
-/** What the entry is about, e.g. "นักเรียน สมชาย · โรงเรียน A · ข้อ 2". */
+/** What the entry is about, e.g. "นักเรียน สมชาย · ศูนย์ศึกษา A · ข้อ 2". */
 export function describeSubject(entry: AuditLogEntry, t: Tr = plainT): string | null {
   if (entry.entityType === "Score") {
     const parts = [

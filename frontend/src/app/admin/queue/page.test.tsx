@@ -249,7 +249,7 @@ describe("Admin queue page: full edit (school/problem/time) via confirm modal", 
     const row = await findRow("School a");
     await userEvent.click(within(row).getByRole("button", { name: "แก้ไข" }));
 
-    const schoolSelect = within(row).getByLabelText("โรงเรียน") as HTMLSelectElement;
+    const schoolSelect = within(row).getByLabelText("ศูนย์ศึกษา") as HTMLSelectElement;
     const problemSelect = within(row).getByLabelText("ข้อ") as HTMLSelectElement;
     expect(schoolSelect.value).toBe("s-a");
     expect(problemSelect.value).toBe("1");

@@ -35,7 +35,7 @@ describe("board formatting (Asia/Bangkok, Buddhist year)", () => {
   });
 
   it("banner spans the first slot start to the last slot start + 15 minutes", () => {
-    expect(boardBanner(slots)).toBe("13:30 - 17:30 น.: การทวนสอบวันแรก (17 พฤษภาคม 2569)");
+    expect(boardBanner(slots)).toBe("13:30 - 17:30 น.: การทวนสอบวันแรก");
     expect(boardBanner([])).toBeNull();
   });
 });
@@ -58,19 +58,19 @@ describe("QueueBoardTable", () => {
     expect(screen.getByRole("columnheader", { name: "ข้อ 1" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "ข้อ 2" })).toBeInTheDocument();
     const banner = screen.getByText(/การทวนสอบวันแรก/);
-    expect(banner).toHaveAttribute("colspan", "3"); // slot column + 2 problems
+    expect(banner.closest("th")).toHaveAttribute("colspan", "3"); // slot column + 2 problems
     expect(banner).toHaveTextContent("13:30 - 17:30 น.");
   });
 
-  it("each cell shows the school code (bold) and the slot time; the row starts with the time", () => {
+  it("each cell shows the school code (bold) with its slot time under it", () => {
     render(<Board slots={slots} />);
     const row = screen.getByText("CMU").closest("tr")!;
     const cells = within(row).getAllByRole("cell");
     expect(cells[0]).toHaveTextContent("13:30");
     expect(cells[1]).toHaveTextContent("CMU");
-    expect(cells[1]).toHaveTextContent("13:30");
+    expect(cells[1]).toHaveTextContent("CMU13:30");
     expect(within(cells[1]).getByText("CMU").className).toContain("font-bold");
-    expect(cells[2]).toHaveTextContent("BUU13:30");
+    expect(cells[2]).toHaveTextContent(/^BUU13:30$/);
   });
 
   it("highlights only IN_PROGRESS cells and mutes DONE ones", () => {
@@ -149,8 +149,8 @@ describe("/queue page", () => {
     const { default: Page } = await import("@/app/(public)/queue/page");
     render(<Page />);
     expect(screen.queryByText("ยังไม่มีตารางคิว")).toBeNull();
-    expect(screen.getByText("CODE0")).toBeInTheDocument();
-    expect(screen.getByText("CODE4")).toBeInTheDocument();
+    expect(screen.getAllByText("CODE0").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("CODE4").length).toBeGreaterThan(0);
     expect(screen.getByText("คิวที่ 5")).toBeInTheDocument();
   });
 

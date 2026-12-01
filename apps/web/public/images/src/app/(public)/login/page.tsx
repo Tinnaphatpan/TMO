@@ -64,7 +64,6 @@ function LoginForm() {
 
   return (
     <div className="login-bg flex min-h-dvh items-center justify-center px-4 py-10">
-      <div aria-hidden className="login-bg__photo" />
       <div aria-hidden className="login-bg__overlay" />
       <div aria-hidden className="login-bg__pattern" />
       <div aria-hidden className="login-bg__logos">

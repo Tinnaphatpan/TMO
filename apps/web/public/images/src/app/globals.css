@@ -220,9 +220,7 @@
     0 6px 16px -6px rgba(172, 53, 32, 0.7);
 }
 
-/* Login backdrop, back to front: campus photo (optional, blurred) -> dark
-   overlay -> faint maths/gear pattern. Drop the photo at public/login-bg.jpg;
-   without it the crimson/black gradient underneath shows instead. */
+/* Login backdrop: gradient, dark overlay and faint maths/gear pattern. */
 .login-bg {
   position: relative;
   isolation: isolate;
@@ -230,13 +228,6 @@
   background:
     radial-gradient(50rem 36rem at 90% 0%, rgba(255, 159, 72, 0.4), transparent 60%),
     linear-gradient(135deg, #1a1a1c 0%, #2a1a10 55%, #5a3010 100%);
-}
-.login-bg__photo {
-  position: absolute;
-  inset: -24px;
-  z-index: -3;
-  background: url("/login-bg.jpg") center / cover no-repeat;
-  filter: blur(10px);
 }
 .login-bg__overlay {
   position: absolute;

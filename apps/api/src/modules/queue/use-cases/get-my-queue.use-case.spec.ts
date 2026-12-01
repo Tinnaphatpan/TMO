@@ -88,16 +88,52 @@ describe('GetMyQueueUseCase', () => {
   });
 
   it('isAdmin=true returns every item across every problem/school, unfiltered by scope', async () => {
-    const { queueRepo, useCase } = setUp();
+    const { queueRepo, assignmentRepo, useCase } = setUp();
+    const assignmentRead = jest.spyOn(assignmentRepo, 'findScopeByUser');
+    const approvalRead = jest.spyOn(queueRepo, 'findAwaitingApprovalBySubmitter');
 
     queueRepo.seed(makeQueueItem({ id: 'q1', problemNumber: 1, schoolId: 'school-1' }));
-    queueRepo.seed(makeQueueItem({ id: 'q2', problemNumber: 4, schoolId: 'school-2' }));
-    // admin-1 has no UserAssignment rows at all
+    queueRepo.seed(
+      makeQueueItem({
+        id: 'q2',
+        problemNumber: 4,
+        schoolId: 'school-2',
+        status: 'DONE',
+        approvalStatus: 'PENDING',
+        submittedByUserId: 'admin-1',
+      }),
+    );
 
     const result = await useCase.execute('admin-1', true);
 
     expect(result.items.map((i) => i.id).sort()).toEqual(['q1', 'q2']);
     expect(result.problemNumbers).toEqual([1, 4]);
+    expect(result.awaitingApproval).toBe(true);
+    expect(assignmentRead).not.toHaveBeenCalled();
+    expect(approvalRead).not.toHaveBeenCalled();
+  });
+
+  it('retries a transient SQL timeout once', async () => {
+    const { queueRepo, useCase } = setUp();
+    const read = jest
+      .spyOn(queueRepo, 'findAllWithSchool')
+      .mockRejectedValueOnce(Object.assign(new Error('query timed out'), { code: 'ETIMEOUT' }));
+    queueRepo.seed(makeQueueItem({ id: 'q1' }));
+
+    await expect(useCase.execute('admin-1', true)).resolves.toMatchObject({
+      items: [{ id: 'q1' }],
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns service unavailable after a second SQL timeout', async () => {
+    const { queueRepo, useCase } = setUp();
+    const read = jest
+      .spyOn(queueRepo, 'findAllWithSchool')
+      .mockRejectedValue(Object.assign(new Error('query timed out'), { code: 'ETIMEOUT' }));
+
+    await expect(useCase.execute('admin-1', true)).rejects.toMatchObject({ status: 503 });
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('embeds each item’s student roster and any scores already recorded (SPEC §2.5)', async () => {

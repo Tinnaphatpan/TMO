@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { QueueItem, Score, Student } from '../../../domain/entities';
 import { UserAssignmentRepository } from '../../identity/assignments/user-assignment.repository';
 import { SettingsRepository } from '../../grading/settings/settings.repository';
@@ -51,7 +51,22 @@ export class GetMyQueueUseCase {
    * isn't assigned specific problem numbers, but may claim/grade any item,
    * so they see every problem/school here rather than an empty list. */
   async execute(userId: string, isAdmin = false): Promise<MyQueueResult> {
-    const scope = await this.userAssignmentRepository.findScopeByUser(userId);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.loadQueue(userId, isAdmin);
+      } catch (error) {
+        if ((error as { code?: string } | null)?.code !== 'ETIMEOUT') throw error;
+        if (attempt === 1) {
+          throw new ServiceUnavailableException('โหลดคิวไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', {
+            cause: error,
+          });
+        }
+      }
+    }
+  }
+
+  private async loadQueue(userId: string, isAdmin: boolean): Promise<MyQueueResult> {
+    const scope = isAdmin ? [] : await this.userAssignmentRepository.findScopeByUser(userId);
     const baseItems = isAdmin
       ? await this.queueRepository.findAllWithSchool()
       : (
@@ -112,8 +127,14 @@ export class GetMyQueueUseCase {
       (i) => i.status === 'IN_PROGRESS' && i.claimedByUserId === userId,
     );
 
-    const awaitingApproval =
-      (await this.queueRepository.findAwaitingApprovalBySubmitter(userId)) !== null;
+    const awaitingApproval = isAdmin
+      ? baseItems.some(
+          (item) =>
+            item.submittedByUserId === userId &&
+            item.status === 'DONE' &&
+            item.approvalStatus === 'PENDING',
+        )
+      : (await this.queueRepository.findAwaitingApprovalBySubmitter(userId)) !== null;
 
     return {
       problemNumbers,

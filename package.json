@@ -1,0 +1,24 @@
+{
+  "name": "tmo-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:contracts": "npm --workspace=@tmo/contracts run build",
+    "build:api": "npm run build:contracts && npm --workspace=@tmo/api run build",
+    "build:web": "npm run build:contracts && npm --workspace=@tmo/web run build",
+    "build": "npm run build:contracts && npm run build:api && npm run build:web",
+    "dev:api": "npm --workspace=@tmo/api run start:dev",
+    "dev:web": "npm --workspace=@tmo/web run dev",
+    "lint": "npm --workspace=@tmo/api run lint && npm --workspace=@tmo/web run lint",
+    "test:api": "npm --workspace=@tmo/api run test",
+    "test:web": "npm --workspace=@tmo/web run test",
+    "test": "npm run build:contracts && npm run test:api && npm run test:web",
+    "db:check": "npm --workspace=@tmo/api run check:db",
+    "db:migrate": "npm --workspace=@tmo/api run migrate",
+    "db:seed": "npm --workspace=@tmo/api run seed"
+  }
+}

@@ -1,0 +1,482 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/*
+ * Overview page theme (cream neutrals; accent follows the main orange theme).
+ * Scoped to .theme-overview and only remaps neutral tokens —
+ * the --state-* queue status colours are intentionally left untouched.
+ */
+.theme-overview {
+  /* Orange / white / black: neutral white surfaces, black ink, orange accent. */
+  --background: #f3f7fe;
+  --surface: #fffbff;
+  --surface-sunken: #f2e6e0;
+  --line: #e3d6d0;
+  --ink-900: #241913;
+  /* Orange #f77100 */
+  --saed-50: #ffede5;
+  --saed-100: #ffdbca;
+  --saed-200: #ffb68e;
+  --saed-300: #ff8d47;
+  --saed-400: #eb6b00;
+  --saed-500: #f77100;
+  --saed-600: #9c4500;
+  --saed-700: #773300;
+  --grid-head: #fff4e8;
+  --grid-line: #e5e5e3;
+  --grid-cell: #f6f6f5;
+
+  background: var(--background);
+  border-radius: var(--radius-card);
+  padding: 1rem;
+  color: var(--ink-900);
+}
+
+@theme inline {
+  --color-m3-progress: var(--m3-progress);
+  --color-m3-progress-border: var(--m3-progress-border);
+  --color-m3-done-border: var(--m3-done-border);
+  --color-m3-outline-variant: var(--md-sys-color-outline-variant);
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+
+  --color-ink-900: var(--ink-900);
+  --color-ink-700: var(--ink-700);
+  --color-ink-500: var(--ink-500);
+  --color-ink-300: var(--ink-300);
+
+  --color-saed-50: var(--saed-50);
+  --color-saed-100: var(--saed-100);
+  --color-saed-200: var(--saed-200);
+  --color-saed-300: var(--saed-300);
+  --color-saed-400: var(--saed-400);
+  --color-saed-500: var(--saed-500);
+  --color-saed-600: var(--saed-600);
+  --color-saed-700: var(--saed-700);
+
+  --color-state-queued-bg: var(--state-queued-bg);
+  --color-state-queued-fg: var(--state-queued-fg);
+  --color-state-queued-border: var(--state-queued-border);
+  --color-state-progress-bg: var(--state-progress-bg);
+  --color-state-progress-fg: var(--state-progress-fg);
+  --color-state-progress-border: var(--state-progress-border);
+  --color-state-active-bg: var(--state-active-bg);
+  --color-state-active-fg: var(--state-active-fg);
+  --color-state-active-border: var(--state-active-border);
+  --color-state-done-bg: var(--state-done-bg);
+  --color-state-done-fg: var(--state-done-fg);
+  --color-state-done-border: var(--state-done-border);
+  --color-state-pending-approval-bg: var(--state-pending-approval-bg);
+  --color-state-pending-approval-fg: var(--state-pending-approval-fg);
+  --color-state-pending-approval-border: var(--state-pending-approval-border);
+
+  --color-grid-line: var(--grid-line);
+  --color-grid-head: var(--grid-head);
+  --color-grid-banner: var(--grid-banner);
+  --color-grid-cell: var(--grid-cell);
+
+  --font-sans: var(--font-sans);
+}
+
+@layer base {
+  html {
+    /* Reserve the scrollbar's space so pages don't shift sideways when a
+       list loads and the page becomes scrollable. */
+    scrollbar-gutter: stable;
+    background: var(--background);
+    color: var(--ink-900);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--ink-900);
+    /* `clip`, not `hidden`: `hidden` makes <body> a scroll container, which
+       silently breaks `position: sticky` (the sidebar scrolled away with the
+       page) and adds a second scroll layer. `clip` just trims overflow. */
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Thin, standards-based scrollbars (no ::-webkit-scrollbar override, which
+     forces classic non-overlay bars and made scrolling feel heavier). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c9ced6 transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  label:has(input[type="file"]) {
+    cursor: pointer;
+  }
+
+  /* Form controls: one consistent look + focus ring for every page. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    border-radius: var(--radius-control);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--saed-500);
+    box-shadow: 0 0 0 3px rgba(247, 113, 0, 0.28);
+  }
+  ::placeholder {
+    color: var(--ink-300);
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid rgba(194, 98, 15, 0.65);
+    outline-offset: 2px;
+  }
+
+  /* Tables: subtle row hover so long lists are easy to track while scrolling. */
+  tbody tr {
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* Kept for existing markup: a solid crimson (no gradient wash). */
+.saed-gradient {
+  background: var(--saed-500);
+  color: #fff;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+  box-shadow: 0 1px 2px rgba(143, 70, 8, 0.25);
+}
+.saed-gradient:hover:not(:disabled) {
+  background: #dd6600;
+  box-shadow: 0 4px 12px -2px rgba(194, 98, 15, 0.4);
+}
+
+/* Semantic action buttons: green = confirm, blue = next, amber = waiting. */
+.btn-success,
+.btn-next,
+.btn-wait,
+.btn-orange {
+  color: #fff;
+  transition:
+    filter var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.btn-success {
+  background: linear-gradient(180deg, #22c55e, #16a34a);
+  box-shadow: 0 1px 2px rgba(22, 101, 52, 0.3);
+}
+.btn-next {
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.3);
+}
+.btn-wait {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  color: #451a03;
+  box-shadow: 0 1px 2px rgba(146, 64, 14, 0.25);
+}
+.btn-orange {
+  background: linear-gradient(180deg, #fb923c, #ea580c);
+  box-shadow: 0 1px 2px rgba(154, 52, 18, 0.3);
+}
+.btn-orange:hover:not(:disabled) {
+  filter: brightness(0.94);
+  box-shadow: 0 6px 14px -4px rgba(234, 88, 12, 0.5);
+}
+.btn-success:hover:not(:disabled) {
+  filter: brightness(0.94);
+  box-shadow: 0 6px 14px -4px rgba(22, 163, 74, 0.5);
+}
+.btn-next:hover:not(:disabled) {
+  filter: brightness(0.94);
+  box-shadow: 0 6px 14px -4px rgba(37, 99, 235, 0.5);
+}
+.btn-wait:hover:not(:disabled) {
+  filter: brightness(0.95);
+  box-shadow: 0 6px 14px -4px rgba(245, 158, 11, 0.5);
+}
+
+/* Selected menu item: black -> burnt-red sweep. */
+.nav-active {
+  background: linear-gradient(90deg, #1e1e1e 0%, #ac3520 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 6px 16px -6px rgba(172, 53, 32, 0.7);
+}
+
+/* Login backdrop, back to front: campus photo (optional, blurred) -> dark
+   overlay -> faint maths/gear pattern. Drop the photo at public/login-bg.jpg;
+   without it the crimson/black gradient underneath shows instead. */
+.login-bg {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(50rem 36rem at 90% 0%, rgba(255, 159, 72, 0.4), transparent 60%),
+    linear-gradient(135deg, #1a1a1c 0%, #2a1a10 55%, #5a3010 100%);
+}
+.login-bg__photo {
+  position: absolute;
+  inset: -24px;
+  z-index: -3;
+  background: url("/login-bg.jpg") center / cover no-repeat;
+  filter: blur(10px);
+}
+.login-bg__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(180deg, rgba(17, 17, 20, 0.55), rgba(17, 17, 20, 0.7));
+}
+.login-bg__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/images/login-pattern.svg") center / 640px repeat;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+/* Faint scattered centre logos (decorative; sits under the card). */
+.login-bg__logos {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.login-bg__logo {
+  position: absolute;
+  opacity: 0.14;
+  filter: grayscale(1) drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+  /* drift: own path/speed per logo; glow: one shared 24 s cycle, each logo
+     lit in turn via its own delay (set inline). */
+  animation:
+    logo-drift var(--dur, 14s) ease-in-out infinite,
+    logo-glow 24s ease-in-out infinite;
+}
+@keyframes logo-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(var(--dx, 0px), var(--dy, -12px)) scale(1.06);
+  }
+}
+@keyframes logo-glow {
+  0%,
+  14%,
+  100% {
+    opacity: 0.14;
+    filter: grayscale(1) drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+  }
+  5% {
+    opacity: 0.85;
+    filter: grayscale(0) drop-shadow(0 0 22px rgba(255, 232, 205, 0.85))
+      drop-shadow(0 0 48px rgba(255, 159, 72, 0.7));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-bg__logo {
+    animation: none;
+  }
+}
+
+/* Primary orange brand button (class name kept from the old theme). */
+.btn-crimson {
+  background: #f77100;
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(143, 70, 8, 0.3);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.btn-crimson:hover:not(:disabled) {
+  background: #dd6600;
+  box-shadow: 0 6px 16px -4px rgba(194, 98, 15, 0.5);
+}
+
+/* All tables: dark cell borders regardless of the utility class used */
+table th,
+table td {
+  border-color: var(--table-line) !important;
+}
+
+/* Rounded frame around a collapsed-border table (border-radius can't apply to the table itself) */
+.table-frame {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border: 2px solid var(--table-line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.table-frame table {
+  margin: -1px;
+  width: calc(100% + 2px);
+  min-width: 600px;
+}
+
+/* Wide data tables scroll sideways inside their card on small screens */
+.card-soft > table,
+.overflow-x-auto > table {
+  min-width: 600px;
+}
+.card-soft th,
+.card-soft td,
+.table-frame th,
+.table-frame td {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card-soft th,
+  .card-soft td,
+  .table-frame th,
+  .table-frame td {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
+
+.card-soft {
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.queue-board.card-soft {
+  background: #f3f7fe;
+}
+
+/* SPEC §3.4 — coarse-pointer (touch) devices only, so mouse/trackpad UIs
+   don't get oversized controls. Apply to interactive elements on /committee. */
+@media (pointer: coarse) {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pulse-gold {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 159, 72, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 159, 72, 0);
+  }
+}
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up var(--dur-base) var(--ease-out) both;
+}
+.animate-fade-in {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+.animate-pulse-gold {
+  animation: pulse-gold 2s ease-in-out infinite;
+}
+.animate-soft-pulse {
+  animation: soft-pulse 2s ease-in-out infinite;
+}
+
+/* Loading placeholder: keeps the page height stable instead of a lone
+   "กำลังโหลด..." line that makes everything jump when data arrives. */
+.skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, #eceff3 25%, #f6f7f9 37%, #eceff3 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Public queue board (/queue) — warm cream card + lavender grid, matching the
+   familiar wall-poster look. Scoped to `.queue-board` so the rest of the
+   app keeps the Calm Crimson theme. */
+.queue-board {
+  --qb-page: #fff1e4;
+  --qb-card: #fffaf5;
+  --qb-line: var(--line);
+  --qb-head: var(--saed-50);
+  --qb-banner-fg: #c2570a;
+  /* Status colours follow the printed poster: waiting orange, grading green, done blue. */
+  --qb-wait-bg: #fff0e0;
+  --qb-wait-fg: #d9650b;
+  --qb-active: #d7f5dc;
+  --qb-active-fg: #17803d;
+  --qb-done-bg: #e3edff;
+  --qb-done: #1d4fb8;
+  background-image:
+    radial-gradient(60rem 28rem at 105% -8%, #ffd2a8 0%, transparent 60%),
+    radial-gradient(40rem 24rem at -10% 0%, #ffe3c9 0%, transparent 65%);
+  background-attachment: fixed;
+}

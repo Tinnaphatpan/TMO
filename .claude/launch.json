@@ -1,10 +1,10 @@
-p{
+{
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "frontend-dev",
+      "name": "web-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": ["--workspace=@tmo/web", "run", "dev"],
       "port": 3000
     }
   ]

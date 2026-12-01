@@ -2,3 +2,20 @@
 # student/school PII. Never publish this to the (public) GitHub repo.
 backup/
 design-canvas/
+
+# Build & Dependencies
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+# Local secrets & runtime storage
+.env
+.env.local
+apps/api/storage/pdfs/*.pdf
+apps/api/storage/signatures/*
+
+# Thesis & non-app assets (kept locally on disk, excluded from app repo)
+tools/
+.claude/skills/

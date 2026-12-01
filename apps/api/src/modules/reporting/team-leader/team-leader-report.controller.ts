@@ -1,0 +1,36 @@
+import { Controller, Get, Res, UseGuards } from '@nestjs/common';
+import { Response } from 'express';
+import { AuthGuard } from '../../../core/security/guards/auth.guard';
+import { RolesGuard } from '../../../core/security/guards/roles.guard';
+import { Roles } from '../../../core/security/decorators/roles.decorator';
+import { CurrentUser } from '../../../core/security/decorators/current-user.decorator';
+import { User } from '../../../domain/entities';
+import { GetTeamLeaderReportUseCase } from './get-team-leader-report.use-case';
+import { buildTeamLeaderReportWorkbook } from './team-leader-export.builder';
+import { contentDispositionFilename } from '../../../core/http/csv';
+
+@Controller('team-leader')
+@UseGuards(AuthGuard, RolesGuard)
+@Roles('TEAM_LEADER')
+export class TeamLeaderReportController {
+  constructor(private readonly getTeamLeaderReport: GetTeamLeaderReportUseCase) {}
+
+  @Get('report')
+  report(@CurrentUser() user: User) {
+    return this.getTeamLeaderReport.execute(user.schoolId!);
+  }
+
+  @Get('export')
+  async export(@CurrentUser() user: User, @Res() res: Response): Promise<void> {
+    const report = await this.getTeamLeaderReport.execute(user.schoolId!);
+    const buffer = await buildTeamLeaderReportWorkbook(report);
+
+    const filename = `tmo-team-leader-${report.schoolName || 'report'}.xlsx`;
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader('Content-Disposition', contentDispositionFilename(filename));
+    res.send(Buffer.from(buffer));
+  }
+}

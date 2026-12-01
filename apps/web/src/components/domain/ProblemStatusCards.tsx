@@ -43,25 +43,6 @@ const TONES: Record<
   },
 };
 
-function PeopleIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`h-5 w-5 shrink-0 ${className ?? ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="9" cy="8.5" r="3" />
-      <path d="M3.5 19c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8" />
-      <path d="M16 6a2.8 2.8 0 0 1 0 5.4M17.5 14.6c1.8.6 3 2 3.2 4.4" />
-    </svg>
-  );
-}
-
 /** Bangkok wall-clock parts (h/m/s) for the analogue hands. */
 function bangkokParts(d: Date) {
   const [h, m, sec] = d

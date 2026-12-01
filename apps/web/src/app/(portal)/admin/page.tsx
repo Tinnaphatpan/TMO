@@ -16,7 +16,6 @@ import {
   LockOpen,
   School,
   ShieldCheck,
-  type LucideIcon,
 } from "@/components/ui/icons";
 import type { StatusCounts } from "@/lib/types";
 import { useQueueStream } from "@/hooks/use-queue-stream";

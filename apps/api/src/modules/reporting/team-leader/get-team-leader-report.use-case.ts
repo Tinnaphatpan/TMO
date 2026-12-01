@@ -35,9 +35,12 @@ export class GetTeamLeaderReportUseCase {
       this.scoresRepository.findForSchool(schoolId),
     ]);
 
+    const emptyProblemArray = <T>(): (T | null)[] =>
+      Array.from({ length: PROBLEM_COUNT }, () => null);
+
     const scoresByStudentCode = new Map<string, (number | null)[]>();
     for (const student of roster) {
-      scoresByStudentCode.set(student.studentCode, new Array(PROBLEM_COUNT).fill(null));
+      scoresByStudentCode.set(student.studentCode, emptyProblemArray<number>());
     }
     for (const row of scoreRows) {
       const cells = scoresByStudentCode.get(row.studentCode);
@@ -46,7 +49,7 @@ export class GetTeamLeaderReportUseCase {
 
     const idsByStudentCode = new Map<string, (string | null)[]>();
     for (const student of roster) {
-      idsByStudentCode.set(student.studentCode, new Array(PROBLEM_COUNT).fill(null));
+      idsByStudentCode.set(student.studentCode, emptyProblemArray<string>());
     }
     for (const row of scoreRows) {
       const cells = idsByStudentCode.get(row.studentCode);
@@ -56,13 +59,13 @@ export class GetTeamLeaderReportUseCase {
     const rows: TeamLeaderReportRow[] = roster
       .sort((a, b) => a.seqNo - b.seqNo)
       .map((student) => {
-        const scores = scoresByStudentCode.get(student.studentCode) ?? new Array(PROBLEM_COUNT).fill(null);
+        const scores = scoresByStudentCode.get(student.studentCode) ?? emptyProblemArray<number>();
         const total = scores.reduce((sum: number, v) => sum + (v ?? 0), 0);
         return {
           studentCode: student.studentCode,
           name: student.name,
           scores,
-          scoreIds: idsByStudentCode.get(student.studentCode) ?? new Array(PROBLEM_COUNT).fill(null),
+          scoreIds: idsByStudentCode.get(student.studentCode) ?? emptyProblemArray<string>(),
           total,
         };
       });

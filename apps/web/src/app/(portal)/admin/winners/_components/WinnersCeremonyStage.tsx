@@ -107,11 +107,10 @@ function CountUpScore({
   value: number;
   reduced: boolean;
 }) {
-  const [display, setDisplay] = useState<number>(reduced ? value : 0);
+  const [display, setDisplay] = useState<number>(value);
 
   useEffect(() => {
     if (reduced || typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
-      setDisplay(value);
       return;
     }
     let frameId = 0;
@@ -133,7 +132,8 @@ function CountUpScore({
     return () => window.cancelAnimationFrame(frameId);
   }, [value, reduced]);
 
-  return <>{display.toFixed(2)}</>;
+  const shown = reduced ? value : display;
+  return <>{shown.toFixed(2)}</>;
 }
 
 export interface WinnersCeremonyStageProps {

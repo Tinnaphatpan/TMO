@@ -13,6 +13,7 @@
     "build": "npm run build:contracts && npm run build:api && npm run build:web",
     "dev:api": "npm --workspace=@tmo/api run start:dev",
     "dev:web": "npm --workspace=@tmo/web run dev",
+    "lint": "npm --workspace=@tmo/api run lint && npm --workspace=@tmo/web run lint",
     "test:api": "npm --workspace=@tmo/api run test",
     "test:web": "npm --workspace=@tmo/web run test",
     "test": "npm run build:contracts && npm run test:api && npm run test:web",

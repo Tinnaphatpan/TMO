@@ -192,7 +192,6 @@ export default function TeamLeaderApprovalsPage() {
                     <StatusBadge status="APPROVED" />
                   </div>
                   {/* File download, not a page — next/link's client-side nav doesn't apply. */}
-                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                   <a
                     href={`/api/bff/team-leader/approvals/${item.id}/document`}
                     target="_blank"

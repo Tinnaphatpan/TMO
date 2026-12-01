@@ -83,6 +83,8 @@ export default function PublicQueuePage() {
                 d: data.counts.done,
                 t: data.counts.total,
               })}
+              {/* File download, not a page — next/link's client-side nav doesn't apply. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a
                 href="/api/bff/schedule/export"
                 className="ml-3 text-[var(--qb-banner-fg)] underline"

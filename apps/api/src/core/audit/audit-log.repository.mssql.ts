@@ -10,7 +10,6 @@ import { DB_POOL } from '../database/database.tokens';
 import { Executor, request } from '../database/types';
 import { AuditLogChange, AuditLogEntry, Role } from '../../domain/entities';
 import {
-  AuditLogContext,
   AuditLogPageQuery,
   AuditLogPageResult,
   AuditLogRepository,
@@ -261,7 +260,20 @@ export class MssqlAuditLogRepository extends AuditLogRepository {
 
     const actors: AuditActorSummaryDto[] = Array.from(actorMap.values())
       .sort((a, b) => b._latestTs - a._latestTs)
-      .map(({ _latestTs: _, ...dto }) => dto);
+      .map((actor) => ({
+        userId: actor.userId,
+        username: actor.username,
+        displayName: actor.displayName,
+        role: actor.role,
+        totalCount: actor.totalCount,
+        scoringCount: actor.scoringCount,
+        queueCount: actor.queueCount,
+        approvalCount: actor.approvalCount,
+        identityCount: actor.identityCount,
+        sensitiveCount: actor.sensitiveCount,
+        latestAction: actor.latestAction,
+        latestAt: actor.latestAt,
+      }));
 
     const changes = await this.loadChanges(ex, result.recordset.map((r) => r.Id));
     return {

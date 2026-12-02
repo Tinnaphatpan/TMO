@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,14 +95,14 @@ beforeEach(() => {
   get.mockResolvedValue({ data: SAMPLE_PAGE });
 });
 
-describe("AdminAuditLogPage (Enhanced Explorer)", () => {
-  it("renders actor identities, role badges, diff pills, and expands field-level changes", async () => {
+describe("AdminAuditLogPage", () => {
+  it("renders actor identities and before/after values in the event table", async () => {
     render(<AdminAuditLogPage />);
 
     expect(await screen.findByText("ดร.วิชัย")).toBeInTheDocument();
     expect(screen.getByText("@admin")).toBeInTheDocument();
-    expect(screen.getAllByText("แก้ไขคะแนนโดยผู้ดูแลระบบ").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("เฝ้าระวัง").length).toBeGreaterThanOrEqual(1);
+    expect(within(screen.getByRole("table")).getByText("แก้ไขคะแนนโดยผู้ดูแลระบบ")).toBeInTheDocument();
+    expect(screen.getByText("เฝ้าระวัง")).toBeInTheDocument();
     expect(screen.getByText("7.5")).toBeInTheDocument();
     expect(screen.getByText("8.5")).toBeInTheDocument();
 
@@ -110,13 +110,15 @@ describe("AdminAuditLogPage (Enhanced Explorer)", () => {
     const expandBtns = screen.getAllByRole("button", { name: "ดูฟิลด์ย่อย (1)" });
     await userEvent.click(expandBtns[0]);
     expect(screen.getByText("value")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "ค่าเดิม" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "ค่าใหม่" })).toBeInTheDocument();
   });
 
   it("switches to the By-Person (Actor Breakdown) view and filters timeline when clicking a person", async () => {
     render(<AdminAuditLogPage />);
     await screen.findByText("ดร.วิชัย");
 
-    await userEvent.click(screen.getByRole("button", { name: "แยกตามรายบุคคล (ใครทำอะไร)" }));
+    await userEvent.click(screen.getByRole("button", { name: "รายบุคคล" }));
     const viewButtons = await screen.findAllByRole("button", { name: "ดูทั้ง 1 รายการ" });
     expect(viewButtons).toHaveLength(2);
 
@@ -129,5 +131,34 @@ describe("AdminAuditLogPage (Enhanced Explorer)", () => {
         }),
       ),
     );
+  });
+
+  it("hides filter controls by default and keeps selected filters visible and in the CSV URL", async () => {
+    const user = userEvent.setup();
+    render(<AdminAuditLogPage />);
+    await screen.findByText("ดร.วิชัย");
+
+    const filter = screen.getByRole("button", { name: "ตัวกรอง" });
+    expect(filter).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("combobox", { name: "หมวดหมู่" })).toBeNull();
+
+    await user.click(filter);
+    await user.selectOptions(screen.getByRole("combobox", { name: "หมวดหมู่" }), "SCORING");
+    await user.click(screen.getByRole("checkbox", { name: "เฉพาะรายการเฝ้าระวัง" }));
+    await waitFor(() =>
+      expect(get).toHaveBeenLastCalledWith(
+        "/admin/audit-log",
+        expect.objectContaining({ params: { limit: 50, offset: 0, category: "SCORING", sensitive: "true" } }),
+      ),
+    );
+    await user.click(filter);
+
+    expect(screen.getByRole("link", { name: "ส่งออก CSV" })).toHaveAttribute(
+      "href",
+      "/api/bff/admin/audit-log/export?category=SCORING&sensitive=true",
+    );
+    await user.click(screen.getByRole("button", { name: "นำตัวกรอง คะแนนและการแก้ไข ออก" }));
+    await user.click(screen.getByRole("button", { name: "ล้างตัวกรอง" }));
+    expect(screen.getByRole("link", { name: "ส่งออก CSV" })).toHaveAttribute("href", "/api/bff/admin/audit-log/export");
   });
 });

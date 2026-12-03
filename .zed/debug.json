@@ -1,0 +1,52 @@
+[
+  {
+    "adapter": "JavaScript",
+    "label": "1. API Server (port 3333)",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "npm",
+    "runtimeArgs": ["run", "start:debug"],
+    "cwd": "$ZED_WORKTREE_ROOT/apps/api",
+    "console": "integratedTerminal",
+    "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+  },
+  {
+    "adapter": "JavaScript",
+    "label": "2. Web App (port 3000)",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "npm",
+    "runtimeArgs": ["run", "dev"],
+    "cwd": "$ZED_WORKTREE_ROOT/apps/web",
+    "console": "integratedTerminal",
+    "skipFiles": ["<node_internals>/**", "**/.next/**", "**/node_modules/**"]
+  },
+  {
+    "adapter": "JavaScript",
+    "label": "3. Chrome Browser (localhost:3000)",
+    "type": "chrome",
+    "request": "launch",
+    "url": "http://localhost:3000",
+    "webRoot": "$ZED_WORKTREE_ROOT/apps/web"
+  },
+  {
+    "adapter": "JavaScript",
+    "label": "4. Attach API (inspector 9229)",
+    "type": "node",
+    "request": "attach",
+    "port": 9229,
+    "restart": true,
+    "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+  },
+  {
+    "adapter": "JavaScript",
+    "label": "5. API Tests (Jest)",
+    "type": "node",
+    "request": "launch",
+    "runtimeExecutable": "npm",
+    "runtimeArgs": ["run", "test:debug"],
+    "cwd": "$ZED_WORKTREE_ROOT/apps/api",
+    "console": "integratedTerminal",
+    "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+  }
+]

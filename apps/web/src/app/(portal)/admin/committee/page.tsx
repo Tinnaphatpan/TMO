@@ -1,15 +1,61 @@
 "use client";
 
-import { UserCog } from "@/components/ui/icons";
+import {
+  CheckCircle2,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Filter,
+  Pencil,
+  Search,
+  Trash2,
+  UserCog,
+  UserPlus,
+} from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, getApiErrorMessage } from "@/lib/api-client";
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { Modal } from "@/components/ui/Modal";
+import { RoleBadge } from "@/components/ui/RoleBadge";
 import type { SchoolRef } from "@/lib/types";
+import {
+  getDefaultPermissionsForRole,
+  PERMISSION_ACTIONS,
+  ROLES as ALL_ROLES,
+  type MemberPermissionMatrixDto,
+  type MemberPermissionUserDto,
+  type PermissionActionKey,
+  type PermissionCategory,
+  type Role as ContractRole,
+} from "@tmo/contracts";
 
-import { useT } from "@/lib/i18n";
+import { useI18n, useT } from "@/lib/i18n";
 type Role = "COMMITTEE" | "STAFF" | "TEAM_LEADER";
+
+const CATEGORY_ORDER: PermissionCategory[] = [
+  "queue",
+  "grading",
+  "score_edit",
+  "approvals",
+  "admin",
+];
+
+const CATEGORY_LABEL_KEY: Record<PermissionCategory, string> = {
+  queue: "perm_cat_queue",
+  grading: "perm_cat_grading",
+  score_edit: "perm_cat_score_edit",
+  approvals: "perm_cat_approvals",
+  admin: "perm_cat_admin",
+};
+
+const ALL_ROLE_LABELS: Record<ContractRole, string> = {
+  ADMIN: "administrator",
+  COMMITTEE: "committee",
+  STAFF: "staff",
+  TEAM_LEADER: "team_leader",
+};
 
 interface Assignment {
   problemNumber: number;
@@ -45,6 +91,9 @@ const PROBLEMS = [1, 2, 3, 4, 5];
 
 const inputCls =
   "touch-target w-full max-w-full truncate rounded-lg border border-line bg-surface px-3 py-2 text-ink-900 outline-none focus:border-saed-500 sm:w-auto";
+
+const modalInputCls =
+  "touch-target w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink-900 outline-none transition-colors focus:border-saed-500 focus:ring-2 focus:ring-saed-500/15";
 
 function ProblemPicker({
   selected,
@@ -118,7 +167,7 @@ function ProblemSchoolMatrix({
             ))}
           </select>
           <Button variant="ghost" onClick={() => onChange(value.filter((_, idx) => idx !== i))}>
-            {t("delete")}
+            ×
           </Button>
         </div>
       ))}
@@ -129,33 +178,6 @@ function ProblemSchoolMatrix({
         {t("add_problem_centre")}
       </Button>
     </div>
-  );
-}
-
-function SchoolSelect({
-  value,
-  schools,
-  onChange,
-}: {
-  value: string;
-  schools: SchoolRef[];
-  onChange: (next: string) => void;
-}) {
-  const t = useT();
-  return (
-    <select
-      aria-label={t("centre_2")}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={inputCls}
-    >
-      <option value="">{t("choose_a_centre")}</option>
-      {schools.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
   );
 }
 
@@ -170,52 +192,61 @@ function ScopeEditor({
   schools: SchoolRef[];
   onChange: (next: Scope) => void;
 }) {
-  if (role === "TEAM_LEADER") {
-    return (
-      <SchoolSelect
-        value={value.schoolId}
-        schools={schools}
-        onChange={(schoolId) => onChange({ ...value, schoolId })}
-      />
-    );
-  }
+  const t = useT();
   if (role === "COMMITTEE") {
     return (
       <ProblemPicker
         selected={value.assignments.map((a) => a.problemNumber)}
         onChange={(nums) =>
-          onChange({
-            ...value,
-            assignments: nums.map((problemNumber) => ({ problemNumber, schoolId: null })),
-          })
+          onChange({ ...value, assignments: nums.map((problemNumber) => ({ problemNumber, schoolId: null })) })
         }
       />
     );
   }
+  if (role === "STAFF") {
+    return (
+      <ProblemSchoolMatrix
+        value={value.assignments}
+        schools={schools}
+        onChange={(assignments) => onChange({ ...value, assignments })}
+      />
+    );
+  }
   return (
-    <ProblemSchoolMatrix
-      value={value.assignments}
-      schools={schools}
-      onChange={(assignments) => onChange({ ...value, assignments })}
-    />
+    <select
+      aria-label={t("centre")}
+      value={value.schoolId}
+      onChange={(e) => onChange({ ...value, schoolId: e.target.value })}
+      className={inputCls}
+    >
+      <option value="">{t("choose_a_centre")}</option>
+      {schools.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
   );
 }
 
-/** Body fragment carrying the scope in the shape each endpoint expects. */
-function scopeBody(role: Role, scope: Scope) {
-  if (role === "TEAM_LEADER") return { schoolId: scope.schoolId };
-  if (role === "STAFF") return { assignments: scope.assignments };
-  return { problemNumbers: scope.assignments.map((a) => a.problemNumber) };
-}
-
-const scopeIsEmpty = (role: Role, scope: Scope) =>
-  role === "TEAM_LEADER" ? scope.schoolId === "" : scope.assignments.length === 0;
-
-const endpoint = (role: Role) =>
-  role === "STAFF" ? "/admin/staff" : role === "TEAM_LEADER" ? "/admin/team-leaders" : "/admin/committee";
-
 function scopeOf(row: MatrixRow): Scope {
   return { assignments: row.assignments, schoolId: row.schoolId ?? "" };
+}
+
+function scopeIsEmpty(role: Role, scope: Scope): boolean {
+  return role === "TEAM_LEADER" ? !scope.schoolId : scope.assignments.length === 0;
+}
+
+function endpoint(role: Role): string {
+  if (role === "COMMITTEE") return "/admin/committee";
+  if (role === "STAFF") return "/admin/staff";
+  return "/admin/team-leaders";
+}
+
+function scopeBody(role: Role, scope: Scope) {
+  if (role === "COMMITTEE") return { problemNumbers: scope.assignments.map((a) => a.problemNumber) };
+  if (role === "STAFF") return { assignments: scope.assignments };
+  return { schoolId: scope.schoolId };
 }
 
 function describeScope(row: MatrixRow, schools: SchoolRef[], t: T): string {
@@ -232,10 +263,13 @@ function describeScope(row: MatrixRow, schools: SchoolRef[], t: T): string {
 }
 
 export default function AdminPermissionsPage() {
-  const t = useT();
+  const { locale, t } = useI18n();
   const [rows, setRows] = useState<MatrixRow[]>([]);
   const [schools, setSchools] = useState<SchoolRef[]>([]);
-  const [tab, setTab] = useState<Role>("COMMITTEE");
+  const [memberMatrix, setMemberMatrix] = useState<MemberPermissionMatrixDto | null>(null);
+  const [roleFilter, setRoleFilter] = useState<ContractRole | "ALL">("ALL");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
@@ -247,27 +281,58 @@ export default function AdminPermissionsPage() {
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [password, setPassword] = useState("");
-  const [newScope, setNewScope] = useState<Scope>(EMPTY_SCOPE);
-
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editScope, setEditScope] = useState<Scope>(EMPTY_SCOPE);
-  const [editPassword, setEditPassword] = useState("");
   const [uploadingId, setUploadingId] = useState<string | null>(null);
 
-  // Role change panel (one user at a time).
-  const [roleChange, setRoleChange] = useState<{ id: string; role: Role; scope: Scope } | null>(null);
+  // Unified View Modal (Eye icon)
+  const [viewUser, setViewUser] = useState<{
+    id: string;
+    username: string;
+    displayName: string;
+    role: ContractRole;
+    scopeText: string;
+    hasSignature: boolean;
+  } | null>(null);
+
+  // Unified Edit Modal (Pencil icon: combines role change, scope/password edit, and granular permissions)
+  const [editModal, setEditModal] = useState<{
+    id: string;
+    username: string;
+    displayName: string;
+    originalRole: ContractRole;
+    role: ContractRole;
+    scope: Scope;
+    password: string;
+    permissions: Record<PermissionActionKey, boolean>;
+  } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Create User Modal (green Create User button)
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [newDisplayName, setNewDisplayName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [newRole, setNewRole] = useState<ContractRole>("STAFF");
+  const [newSchoolId, setNewSchoolId] = useState("");
+  const [newPermissions, setNewPermissions] = useState<Record<PermissionActionKey, boolean>>(() =>
+    getDefaultPermissionsForRole("STAFF"),
+  );
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [matrix, schoolList] = await Promise.all([
+      const [matrix, schoolList, memberRes] = await Promise.all([
         api.get<MatrixRow[]>("/admin/permissions"),
         api.get<SchoolRef[]>("/admin/schools"),
+        api.get<MemberPermissionMatrixDto>("/admin/member-permissions").catch(() => null),
       ]);
       setRows(matrix.data);
       setSchools(schoolList.data);
+      if (memberRes?.data) {
+        setMemberMatrix(memberRes.data);
+      }
     } catch (err) {
       setError(getApiErrorMessage(err, t("failed_to_load_data")));
     }
@@ -277,69 +342,24 @@ export default function AdminPermissionsPage() {
     load();
   }, [load]);
 
-  function switchTab(next: Role) {
-    setTab(next);
-    setNewScope(EMPTY_SCOPE);
-    setEditingId(null);
-    setRoleChange(null);
-    setError(null);
-  }
+  const actions = useMemo(() => memberMatrix?.actions ?? PERMISSION_ACTIONS, [memberMatrix]);
+  const groupedActions = useMemo(
+    () =>
+      CATEGORY_ORDER.map((cat) => ({
+        category: cat,
+        label: t(CATEGORY_LABEL_KEY[cat]),
+        items: actions.filter((a) => a.category === cat),
+      })).filter((g) => g.items.length > 0),
+    [actions, t],
+  );
 
-  // Validate -> confirm -> save -> success message, per the user-management
-  // flow diagram ("ตรวจสอบความถูกต้องของข้อมูล" -> "ยืนยันการบันทึกข้อมูล").
-  function handleCreateClick() {
-    setError(null);
-    setNotice(null);
-    if (!canSubmit) {
-      setError(t("please_fill_in_all_required_fields"));
-      return;
+  const memberById = useMemo(() => {
+    const map = new Map<string, MemberPermissionUserDto>();
+    for (const u of memberMatrix?.users ?? []) {
+      map.set(u.id, u);
     }
-    setConfirmAction({
-      title: t("confirm_create_account"),
-      message: t("confirm_create_account_message", { role: t(ROLE_LABELS[tab]), username, name: displayName }),
-      errorFallback: t("failed_to_create_the_account"),
-      run: async () => {
-        await api.post(endpoint(tab), {
-          username,
-          displayName,
-          password,
-          ...scopeBody(tab, newScope),
-        });
-        setUsername("");
-        setDisplayName("");
-        setPassword("");
-        setNewScope(EMPTY_SCOPE);
-        await load();
-        setNotice(t("account_created_successfully"));
-      },
-    });
-  }
-
-  function handleSaveEditClick(row: MatrixRow) {
-    setError(null);
-    setNotice(null);
-    if (scopeIsEmpty(row.role, editScope)) {
-      setError(t("please_assign_at_least_one_permission"));
-      return;
-    }
-    setConfirmAction({
-      title: t("confirm_edit_account"),
-      message: editPassword
-        ? t("confirm_edit_account_message_with_password", { name: row.displayName })
-        : t("confirm_edit_account_message", { name: row.displayName }),
-      errorFallback: t("failed_to_save"),
-      run: async () => {
-        await api.patch(endpoint(row.role), {
-          id: row.id,
-          ...scopeBody(row.role, editScope),
-          password: editPassword || undefined,
-        });
-        setEditingId(null);
-        await load();
-        setNotice(t("account_edited_successfully"));
-      },
-    });
-  }
+    return map;
+  }, [memberMatrix]);
 
   function handleDeleteClick(row: MatrixRow) {
     setError(null);
@@ -371,27 +391,6 @@ export default function AdminPermissionsPage() {
     }
   }
 
-  async function handleChangeRole() {
-    if (!roleChange) return;
-    setError(null);
-    setNotice(null);
-    const { id, role, scope } = roleChange;
-    try {
-      await api.patch(`/admin/users/${id}/role`, {
-        role,
-        ...(role === "TEAM_LEADER"
-          ? { schoolId: scope.schoolId }
-          : { assignments: scope.assignments }),
-      });
-      setRoleChange(null);
-      setTab(role); // follow the user to their new role's tab
-      await load();
-      setNotice(t("role_changed_successfully"));
-    } catch (err) {
-      setError(getApiErrorMessage(err, t("failed_to_change_the_role")));
-    }
-  }
-
   async function handleSignature(row: MatrixRow, file: File | undefined) {
     if (!file) return;
     setError(null);
@@ -408,26 +407,271 @@ export default function AdminPermissionsPage() {
     }
   }
 
-  const visible = rows.filter((r) => r.role === tab);
-  const canSubmit = !!username && !!displayName && password.length >= 8 && !scopeIsEmpty(tab, newScope);
+  const openViewModal = (user: {
+    id: string;
+    username: string;
+    displayName: string;
+    role: ContractRole;
+    scopeText: string;
+    hasSignature: boolean;
+  }) => {
+    setViewUser(user);
+  };
+
+  const openEditModal = (user: {
+    id: string;
+    username: string;
+    displayName: string;
+    role: ContractRole;
+    scope: Scope;
+  }) => {
+    const member = memberById.get(user.id);
+    setEditError(null);
+    setEditModal({
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      originalRole: user.role,
+      role: user.role,
+      scope: user.scope,
+      password: "",
+      permissions: member ? { ...member.permissions } : getDefaultPermissionsForRole(user.role),
+    });
+  };
+
+  const handleSaveEditModal = async () => {
+    if (!editModal || savingEdit) return;
+    if (editModal.role !== "ADMIN" && scopeIsEmpty(editModal.role as Role, editModal.scope)) {
+      setEditError(t("please_assign_at_least_one_permission"));
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError(null);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const nonAdminRole = editModal.role !== "ADMIN" ? (editModal.role as Role) : null;
+
+      if (nonAdminRole && editModal.role !== editModal.originalRole) {
+        await api.patch(`/admin/users/${editModal.id}/role`, {
+          role: nonAdminRole,
+          ...scopeBody(nonAdminRole, editModal.scope),
+        });
+        if (editModal.password) {
+          await api.patch(endpoint(nonAdminRole), {
+            id: editModal.id,
+            ...scopeBody(nonAdminRole, editModal.scope),
+            password: editModal.password,
+          });
+        }
+      } else if (nonAdminRole) {
+        await api.patch(endpoint(nonAdminRole), {
+          id: editModal.id,
+          ...scopeBody(nonAdminRole, editModal.scope),
+          password: editModal.password || undefined,
+        });
+      }
+
+      await api.put(`/admin/member-permissions/users/${editModal.id}`, {
+        permissions: editModal.permissions,
+      });
+
+      const targetName = editModal.displayName;
+      setEditModal(null);
+      await load();
+      setNotice(t("permissions_saved", { name: targetName }));
+    } catch (err) {
+      setEditError(getApiErrorMessage(err, t("failed_to_save")));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openCreateModal = () => {
+    setNewUsername("");
+    setNewDisplayName("");
+    setNewPassword("");
+    setShowPassword(false);
+    setNewRole("STAFF");
+    setNewSchoolId("");
+    setNewPermissions(getDefaultPermissionsForRole("STAFF"));
+    setCreateError(null);
+    setCreateOpen(true);
+  };
+
+  const handleModalRoleChange = (role: ContractRole) => {
+    setNewRole(role);
+    if (role !== "TEAM_LEADER") setNewSchoolId("");
+    setNewPermissions(getDefaultPermissionsForRole(role));
+  };
+
+  const canCreateModal =
+    newUsername.trim().length > 0 &&
+    newPassword.length >= 8 &&
+    (newRole !== "TEAM_LEADER" || Boolean(newSchoolId));
+
+  const handleCreateUserModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canCreateModal || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    setError(null);
+    setNotice(null);
+    try {
+      const { data: created } = await api.post<MemberPermissionUserDto>(
+        "/admin/member-permissions/users",
+        {
+          username: newUsername.trim(),
+          displayName: newDisplayName.trim() || undefined,
+          password: newPassword,
+          role: newRole,
+          schoolId: newRole === "TEAM_LEADER" ? newSchoolId : null,
+          permissions: newPermissions,
+        },
+      );
+      setCreateOpen(false);
+      await load();
+      setNotice(t("user_created_success", { name: created.username }));
+    } catch (err) {
+      setCreateError(getApiErrorMessage(err, t("failed_to_save")));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const q = search.trim().toLowerCase();
+  const visibleAdmins = (memberMatrix?.users ?? []).filter((u) => {
+    if (u.role !== "ADMIN") return false;
+    if (roleFilter !== "ALL" && roleFilter !== "ADMIN") return false;
+    if (!q) return true;
+    return u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q);
+  });
+  const visibleNonAdmins = rows.filter((r) => {
+    if (roleFilter !== "ALL" && r.role !== roleFilter) return false;
+    if (!q) return true;
+    return r.username.toLowerCase().includes(q) || r.displayName.toLowerCase().includes(q);
+  });
+  const hasAnyVisible = visibleAdmins.length > 0 || visibleNonAdmins.length > 0;
+
+  const renderPermissionSummary = (userId: string, role: ContractRole) => {
+    const member = memberById.get(userId);
+    const perms = member?.permissions ?? getDefaultPermissionsForRole(role);
+    const grantedTotal = actions.filter((a) => perms[a.key]).length;
+    const isCustom = member?.hasCustomPermissions ?? false;
+
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span
+          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+            isCustom
+              ? "border-saed-200 bg-saed-50 text-saed-700"
+              : "border-line bg-surface-sunken text-ink-500"
+          }`}
+        >
+          {isCustom ? t("perm_custom_badge") : t("perm_default_badge")}
+        </span>
+        <span className="inline-flex items-center rounded-md border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-700">
+          {t("granted_permissions_count", { count: grantedTotal, total: actions.length })}
+        </span>
+        {groupedActions.map((g) => {
+          const activeItems = g.items.filter((a) => perms[a.key]);
+          if (activeItems.length === 0) return null;
+          const names = activeItems.map((a) => (locale === "th" ? a.labelTh : a.labelEn)).join(", ");
+          return (
+            <span
+              key={g.category}
+              title={names}
+              className="inline-flex items-center rounded-md bg-surface-sunken px-2 py-0.5 text-[11px] text-ink-600"
+            >
+              {g.label} {activeItems.length}/{g.items.length}
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={UserCog} title={t("users_permissions")} />
+      <PageHeader
+        icon={UserCog}
+        title={t("users_permissions")}
+        subtitle={t("member_permissions_subtitle")}
+        actions={
+          <Button variant="primary" onClick={openCreateModal}>
+            <UserPlus className="h-4 w-4" aria-hidden />
+            {t("create_user")}
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-1">
-        {ROLES.map((r) => (
-          <button
-            key={r}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full min-w-0 sm:max-w-sm sm:flex-1">
+          <Search
+            aria-hidden="true"
+            size={17}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("search_member_placeholder")}
+            aria-label={t("search")}
+            className={`${inputCls} w-full pl-9 sm:w-full`}
+          />
+        </div>
+        <div className="relative">
+          <Button
             type="button"
-            onClick={() => switchTab(r)}
-            className={`touch-target rounded-lg px-4 py-1.5 text-sm font-medium ${
-              tab === r ? "bg-saed-100 text-saed-700" : "text-ink-500 hover:bg-surface-sunken"
-            }`}
+            variant="secondary"
+            aria-expanded={filterOpen}
+            aria-haspopup="menu"
+            aria-label={t("audit_filters")}
+            onClick={() => setFilterOpen((v) => !v)}
           >
-            {t(ROLE_LABELS[r])}
-          </button>
-        ))}
+            <Filter className="h-4 w-4" aria-hidden />
+            <span>
+              {roleFilter === "ALL"
+                ? t("audit_filters")
+                : `${t("audit_filters")}: ${t(ALL_ROLE_LABELS[roleFilter])}`}
+            </span>
+          </Button>
+          {filterOpen && (
+            <div
+              role="menu"
+              aria-label={t("role_label")}
+              className="absolute left-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow-pop)]"
+            >
+              {(["ALL", ...ALL_ROLES] as const).map((r) => {
+                const active = roleFilter === r;
+                const label = r === "ALL" ? t("all") : t(ALL_ROLE_LABELS[r]);
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => {
+                      setRoleFilter(r);
+                      setFilterOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                      active
+                        ? "bg-saed-50 font-semibold text-saed-700"
+                        : "text-ink-700 hover:bg-surface-sunken"
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {active && <span className="text-xs text-saed-600">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {error && <p className="text-sm text-state-active-fg">{error}</p>}
@@ -435,50 +679,71 @@ export default function AdminPermissionsPage() {
         <p className="rounded-lg bg-state-done-bg px-3 py-2 text-sm text-state-done-fg">{notice}</p>
       )}
 
-      <div className="card-soft space-y-3 p-4">
-        <h3 className="font-semibold text-ink-900">{t("create_a_new_role_account", { role: t(ROLE_LABELS[tab]) })}</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <input
-            placeholder="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className={inputCls}
-          />
-          <input
-            placeholder={t("display_name")}
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className={inputCls}
-          />
-          <input
-            placeholder={t("password_8_characters")}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={inputCls}
-          />
-        </div>
-        <div className="space-y-2">
-          <span className="text-sm text-ink-500">
-            {tab === "TEAM_LEADER" ? t("centre_in_charge") : t("assigned")}
-          </span>
-          <ScopeEditor role={tab} value={newScope} schools={schools} onChange={setNewScope} />
-        </div>
-        <Button onClick={handleCreateClick} disabled={!canSubmit}>
-          {t("create_account")}
-        </Button>
-      </div>
-
       <div className="card-soft divide-y divide-line p-2">
-        {visible.length === 0 && <p className="p-3 text-sm text-ink-500">{t("nothing_here")}</p>}
-        {visible.map((row) => (
+        {!hasAnyVisible && <p className="p-3 text-sm text-ink-500">{t("nothing_here")}</p>}
+        {visibleAdmins.map((u) => (
+          <div key={u.id} className="p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="break-words font-medium text-ink-900">{u.displayName}</p>
+                  <RoleBadge role={u.role} />
+                </div>
+                <p className="break-all text-sm text-ink-500">@{u.username}</p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label={t("view")}
+                  title={t("view")}
+                  onClick={() =>
+                    openViewModal({
+                      id: u.id,
+                      username: u.username,
+                      displayName: u.displayName,
+                      role: u.role,
+                      scopeText: t("all"),
+                      hasSignature: false,
+                    })
+                  }
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-ink-700 transition-colors hover:bg-surface-sunken"
+                >
+                  <Eye className="h-4 w-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                  onClick={() =>
+                    openEditModal({
+                      id: u.id,
+                      username: u.username,
+                      displayName: u.displayName,
+                      role: u.role,
+                      scope: EMPTY_SCOPE,
+                    })
+                  }
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-saed-600 transition-colors hover:border-saed-300 hover:bg-saed-50"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            </div>
+            {renderPermissionSummary(u.id, u.role)}
+          </div>
+        ))}
+
+        {visibleNonAdmins.map((row) => (
           <div key={row.id} className="p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="break-words font-medium text-ink-900">{row.displayName}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="break-words font-medium text-ink-900">{row.displayName}</p>
+                  <RoleBadge role={row.role} />
+                </div>
                 <p className="break-all text-sm text-ink-500">@{row.username}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <label className="inline-flex cursor-pointer text-sm">
                   <span
                     className={`inline-flex items-center rounded-lg border px-3 py-1.5 ${
@@ -504,120 +769,543 @@ export default function AdminPermissionsPage() {
                     }}
                   />
                 </label>
-                {editingId === row.id ? (
-                  <>
-                    <Button variant="secondary" onClick={() => handleSaveEditClick(row)}>
-                      {t("save")}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setEditingId(null)}>
-                      {t("cancel")}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingId(row.id);
-                        setRoleChange(null);
-                        setEditScope(scopeOf(row));
-                        setEditPassword("");
-                      }}
-                    >
-                      {t("edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingId(null);
-                        setRoleChange({
-                          id: row.id,
-                          role: ROLES.find((r) => r !== row.role)!,
-                          scope: EMPTY_SCOPE,
-                        });
-                      }}
-                    >
-                      {t("change_role")}
-                    </Button>
-                    <Button variant="danger" onClick={() => handleDeleteClick(row)}>
-                      {t("delete")}
-                    </Button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  aria-label={t("view")}
+                  title={t("view")}
+                  onClick={() =>
+                    openViewModal({
+                      id: row.id,
+                      username: row.username,
+                      displayName: row.displayName,
+                      role: row.role,
+                      scopeText: describeScope(row, schools, t),
+                      hasSignature: row.hasSignature,
+                    })
+                  }
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-ink-700 transition-colors hover:bg-surface-sunken"
+                >
+                  <Eye className="h-4 w-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                  onClick={() =>
+                    openEditModal({
+                      id: row.id,
+                      username: row.username,
+                      displayName: row.displayName,
+                      role: row.role,
+                      scope: scopeOf(row),
+                    })
+                  }
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-saed-600 transition-colors hover:border-saed-300 hover:bg-saed-50"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("delete")}
+                  title={t("delete")}
+                  onClick={() => handleDeleteClick(row)}
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger-fg)] transition-colors hover:border-[var(--danger-solid)] hover:bg-[var(--danger-solid)] hover:text-white"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
               </div>
             </div>
 
-            {editingId === row.id && (
-              <div className="mt-3 space-y-2">
-                <ScopeEditor
-                  role={row.role}
-                  value={editScope}
-                  schools={schools}
-                  onChange={setEditScope}
-                />
-                <input
-                  placeholder={t("new_password_leave_blank_to_keep")}
-                  type="password"
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  className={`${inputCls} w-full max-w-xs`}
-                />
-              </div>
-            )}
-
-            {roleChange?.id === row.id && (
-              <div className="mt-3 space-y-3 rounded-lg border border-line bg-surface-sunken p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-ink-700">{t("change_to")}</span>
-                  <select
-                    aria-label={t("new_role")}
-                    value={roleChange.role}
-                    onChange={(e) =>
-                      setRoleChange({ ...roleChange, role: e.target.value as Role, scope: EMPTY_SCOPE })
-                    }
-                    className={inputCls}
-                  >
-                    {ROLES.filter((r) => r !== row.role).map((r) => (
-                      <option key={r} value={r}>
-                        {t(ROLE_LABELS[r])}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <span className="text-sm text-ink-500">
-                    {roleChange.role === "TEAM_LEADER" ? t("centre_in_charge") : t("assigned")}
-                  </span>
-                  <ScopeEditor
-                    role={roleChange.role}
-                    value={roleChange.scope}
-                    schools={schools}
-                    onChange={(scope) => setRoleChange({ ...roleChange, scope })}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={handleChangeRole}
-                    disabled={scopeIsEmpty(roleChange.role, roleChange.scope)}
-                  >
-                    {t("confirm_role_change")}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setRoleChange(null)}>
-                    {t("cancel")}
-                  </Button>
-                </div>
-                <p className="break-words text-xs text-ink-500">
-                  {t("the_user_must_not_be_holding_a_queue_item_ta")}
-                </p>
-              </div>
-            )}
-
-            {editingId !== row.id && (
-              <p className="mt-1 break-words text-sm text-ink-500">{describeScope(row, schools, t)}</p>
-            )}
+            <p className="mt-1 break-words text-sm text-ink-500">
+              {describeScope(row, schools, t)}
+            </p>
+            {renderPermissionSummary(row.id, row.role)}
           </div>
         ))}
       </div>
+
+      {/* View User & Permissions Modal (Eye icon) */}
+      {viewUser && (
+        <Modal
+          title={t("view_user_modal_title", { name: viewUser.displayName })}
+          description={`@${viewUser.username}`}
+          maxWidthClass="max-w-2xl"
+          onClose={() => setViewUser(null)}
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken p-3 text-sm">
+              <RoleBadge role={viewUser.role} />
+              <span className="text-ink-600">{viewUser.scopeText}</span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {groupedActions.map((g) => {
+                const member = memberById.get(viewUser.id);
+                const perms = member?.permissions ?? getDefaultPermissionsForRole(viewUser.role);
+                const grantedItems = g.items.filter((a) => perms[a.key]);
+                return (
+                  <div
+                    key={g.category}
+                    className="rounded-xl border border-line bg-surface-sunken p-3"
+                  >
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-700">
+                      {g.label} ({grantedItems.length}/{g.items.length})
+                    </p>
+                    {grantedItems.length === 0 ? (
+                      <p className="text-xs text-ink-400">{t("no_permissions_granted")}</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {grantedItems.map((a) => (
+                          <li key={a.key} className="flex items-center gap-1.5 text-xs text-ink-800">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-saed-600" aria-hidden />
+                            <span>{locale === "th" ? a.labelTh : a.labelEn}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button type="button" variant="secondary" onClick={() => setViewUser(null)}>
+                {t("cancel")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Unified Edit Modal (Pencil icon: Role + Scope + Password + Granular Permissions) */}
+      {editModal && (
+        <Modal
+          title={t("edit_user_modal_title", { name: editModal.displayName })}
+          description={`@${editModal.username}`}
+          maxWidthClass="max-w-3xl"
+          onClose={() => {
+            if (!savingEdit) setEditModal(null);
+          }}
+        >
+          <div className="space-y-4">
+            {editError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-fg)]"
+              >
+                {editError}
+              </div>
+            )}
+
+              {editModal.originalRole !== "ADMIN" && (
+              <div className="space-y-3 rounded-2xl border border-line bg-surface-sunken/70 p-4">
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                      {t("role_label")}
+                    </label>
+                    <div className="relative">
+                      <select
+                        aria-label={t("role_label")}
+                        value={editModal.role}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as Role;
+                          setEditModal({
+                            ...editModal,
+                            role: nextRole,
+                            scope: nextRole === editModal.originalRole ? editModal.scope : EMPTY_SCOPE,
+                          });
+                        }}
+                        className={`${modalInputCls} appearance-none pr-9`}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {t(ROLE_LABELS[r])}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+                        aria-hidden
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                      {t("password")}
+                    </label>
+                    <input
+                      placeholder={t("new_password_leave_blank_to_keep")}
+                      type="password"
+                      autoComplete="new-password"
+                      value={editModal.password}
+                      onChange={(e) => setEditModal({ ...editModal, password: e.target.value })}
+                      className={modalInputCls}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink-700">
+                    {editModal.role === "TEAM_LEADER" ? t("centre_in_charge") : t("assigned")}
+                  </span>
+                  <ScopeEditor
+                    role={editModal.role as Role}
+                    value={editModal.scope}
+                    schools={schools}
+                    onChange={(scope) => setEditModal({ ...editModal, scope })}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3 rounded-2xl border border-line bg-surface-sunken/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold text-ink-900">
+                  {t("member_permissions")}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const next = { ...editModal.permissions };
+                      for (const a of actions) next[a.key] = true;
+                      setEditModal({ ...editModal, permissions: next });
+                    }}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("select_all")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const next = { ...editModal.permissions };
+                      for (const a of actions) next[a.key] = false;
+                      setEditModal({ ...editModal, permissions: next });
+                    }}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("clear_all")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setEditModal({
+                        ...editModal,
+                        permissions: getDefaultPermissionsForRole(editModal.role),
+                      })
+                    }
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("select_role_defaults")}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {groupedActions.map((g) => {
+                  const activeCount = g.items.filter((a) => editModal.permissions[a.key]).length;
+                  return (
+                    <div
+                      key={g.category}
+                      className="rounded-xl border border-line bg-surface p-3.5 shadow-[var(--shadow-xs)]"
+                    >
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-bold uppercase tracking-wide text-ink-700">
+                          {g.label}
+                        </p>
+                        <span className="rounded-md bg-surface-sunken px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">
+                          {activeCount}/{g.items.length}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {g.items.map((a) => (
+                          <label
+                            key={a.key}
+                            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-xs text-ink-800 transition-colors hover:bg-surface-sunken"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(editModal.permissions[a.key])}
+                              onChange={() =>
+                                setEditModal({
+                                  ...editModal,
+                                  permissions: {
+                                    ...editModal.permissions,
+                                    [a.key]: !editModal.permissions[a.key],
+                                  },
+                                })
+                              }
+                              className="h-4 w-4 rounded border-line accent-saed-600"
+                            />
+                            <span>{locale === "th" ? a.labelTh : a.labelEn}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-line pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingEdit}
+                onClick={() => setEditModal(null)}
+              >
+                {t("cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={savingEdit}
+                onClick={handleSaveEditModal}
+              >
+                {savingEdit ? t("saving") : t("save")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Create User Modal (Green Create User button) */}
+      {createOpen && (
+        <Modal
+          title={t("create_user_modal_title")}
+          maxWidthClass="max-w-3xl"
+          onClose={() => {
+            if (!creating) setCreateOpen(false);
+          }}
+        >
+          <form onSubmit={handleCreateUserModal} className="space-y-5">
+            {createError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-fg)]"
+              >
+                {createError}
+              </div>
+            )}
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                  {t("username")} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="off"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  placeholder={t("username")}
+                  className={modalInputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                  {t("display_name_optional")}
+                </label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={newDisplayName}
+                  onChange={(e) => setNewDisplayName(e.target.value)}
+                  placeholder={t("display_name")}
+                  className={modalInputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                  {t("password")} *
+                </label>
+                <div className="relative w-full">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder={t("password_8_characters")}
+                    className={`${modalInputCls} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-ink-400 transition-colors hover:text-ink-800"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                  {t("role_label")} *
+                </label>
+                <div className="relative">
+                  <select
+                    aria-label={t("role_label")}
+                    value={newRole}
+                    onChange={(e) => handleModalRoleChange(e.target.value as ContractRole)}
+                    className={`${modalInputCls} appearance-none pr-9`}
+                  >
+                    {ALL_ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {t(ALL_ROLE_LABELS[r])}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+                    aria-hidden
+                  />
+                </div>
+              </div>
+
+              {newRole === "TEAM_LEADER" && (
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-ink-700">
+                    {t("centre_in_charge")} *
+                  </label>
+                  <div className="relative">
+                    <select
+                      aria-label={t("centre_in_charge")}
+                      required
+                      value={newSchoolId}
+                      onChange={(e) => setNewSchoolId(e.target.value)}
+                      className={`${modalInputCls} appearance-none pr-9`}
+                    >
+                      <option value="">{t("choose_a_centre")}</option>
+                      {schools.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+                      aria-hidden
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-2xl border border-line bg-surface-sunken/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold text-ink-900">
+                  {t("member_permissions")}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const next = { ...newPermissions };
+                      for (const a of actions) next[a.key] = true;
+                      setNewPermissions(next);
+                    }}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("select_all")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      const next = { ...newPermissions };
+                      for (const a of actions) next[a.key] = false;
+                      setNewPermissions(next);
+                    }}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("clear_all")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setNewPermissions(getDefaultPermissionsForRole(newRole))}
+                    className="!px-2.5 !py-1 !text-xs"
+                  >
+                    {t("select_role_defaults")}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {groupedActions.map((g) => {
+                  const activeCount = g.items.filter((a) => newPermissions[a.key]).length;
+                  return (
+                    <div
+                      key={g.category}
+                      className="rounded-xl border border-line bg-surface p-3.5 shadow-[var(--shadow-xs)]"
+                    >
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-bold uppercase tracking-wide text-ink-700">
+                          {g.label}
+                        </p>
+                        <span className="rounded-md bg-surface-sunken px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">
+                          {activeCount}/{g.items.length}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {g.items.map((a) => (
+                          <label
+                            key={a.key}
+                            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-xs text-ink-800 transition-colors hover:bg-surface-sunken"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(newPermissions[a.key])}
+                              onChange={() =>
+                                setNewPermissions((prev) => ({
+                                  ...prev,
+                                  [a.key]: !prev[a.key],
+                                }))
+                              }
+                              className="h-4 w-4 rounded border-line accent-saed-600"
+                            />
+                            <span>{locale === "th" ? a.labelTh : a.labelEn}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-line pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={creating}
+                onClick={() => setCreateOpen(false)}
+              >
+                {t("cancel")}
+              </Button>
+              <Button type="submit" variant="primary" disabled={!canCreateModal || creating}>
+                <UserPlus className="h-4 w-4" aria-hidden />
+                {creating ? t("saving") : t("create_user")}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {confirmAction && (
         <ConfirmModal

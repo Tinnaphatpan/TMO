@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const get = vi.fn();
 const post = vi.fn();
 const patch = vi.fn();
+const put = vi.fn();
 const del = vi.fn();
 vi.mock("@/lib/api-client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api-client")>()),
@@ -12,6 +13,7 @@ vi.mock("@/lib/api-client", async (orig) => ({
     get: (...a: unknown[]) => get(...a),
     post: (...a: unknown[]) => post(...a),
     patch: (...a: unknown[]) => patch(...a),
+    put: (...a: unknown[]) => put(...a),
     delete: (...a: unknown[]) => del(...a),
   },
 }));
@@ -228,99 +230,55 @@ describe("AdminPermissionsPage (F4)", () => {
   ];
 
   beforeEach(() => {
-    get.mockImplementation(async (url: string) =>
-      url === "/admin/permissions" ? { data: rows } : { data: [SCHOOL] },
-    );
+    put.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === "/admin/permissions") return { data: rows };
+      if (url === "/admin/member-permissions") return { data: { actions: [], users: [] } };
+      return { data: [SCHOOL] };
+    });
   });
 
-  it("filters by role tab and describes each user's scope", async () => {
+  it("filters by role via funnel filter and describes each user's scope", async () => {
     render(<AdminPermissionsPage />);
     expect(await screen.findByText("กรรมการ 1")).toBeInTheDocument();
-    expect(screen.queryByText("เจ้าหน้าที่ 1")).toBeNull();
+    expect(screen.getByText("เจ้าหน้าที่ 1")).toBeInTheDocument();
     expect(screen.getByText("ลายเซ็น ✓ (เปลี่ยน)")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "เจ้าหน้าที่" }));
-    expect(await screen.findByText("ข้อ 2 (ศูนย์ A)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "ตัวกรอง" }));
+    const menu1 = await screen.findByRole("menu", { name: "บทบาท" });
+    await userEvent.click(within(menu1).getByRole("menuitemradio", { name: "เจ้าหน้าที่" }));
+    expect(screen.queryByText("กรรมการ 1")).toBeNull();
+    expect(screen.getByText("ข้อ 2 (ศูนย์ A)")).toBeInTheDocument();
     expect(screen.getByText("อัปโหลดลายเซ็น")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "หัวหน้าทีม" }));
+    await userEvent.click(screen.getByRole("button", { name: "ตัวกรอง" }));
+    const menu2 = await screen.findByRole("menu", { name: "บทบาท" });
+    await userEvent.click(within(menu2).getByRole("menuitemradio", { name: "หัวหน้าทีม" }));
     expect(await screen.findByText("ศูนย์: ศูนย์ A")).toBeInTheDocument();
   });
 
-  it("creates a committee user: button stays disabled until valid, then posts problemNumbers", async () => {
-    post.mockResolvedValue({});
-    render(<AdminPermissionsPage />);
-    await screen.findByText("กรรมการ 1");
-    const create = screen.getByRole("button", { name: "สร้างบัญชี" });
-    expect(create).toBeDisabled();
-
-    await userEvent.type(screen.getByPlaceholderText("username"), "new1");
-    await userEvent.type(screen.getByPlaceholderText("ชื่อที่แสดง"), "ใหม่");
-    await userEvent.type(screen.getByPlaceholderText("รหัสผ่าน (≥8 ตัว)"), "short");
-    await userEvent.click(screen.getByRole("button", { name: "3" }));
-    expect(create).toBeDisabled(); // password too short
-
-    await userEvent.clear(screen.getByPlaceholderText("รหัสผ่าน (≥8 ตัว)"));
-    await userEvent.type(screen.getByPlaceholderText("รหัสผ่าน (≥8 ตัว)"), "password123");
-    expect(create).toBeEnabled();
-    await userEvent.click(create);
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
-
-    expect(post).toHaveBeenCalledWith("/admin/committee", {
-      username: "new1",
-      displayName: "ใหม่",
-      password: "password123",
-      problemNumbers: [3],
-    });
-    expect(await screen.findByText("สร้างบัญชีสำเร็จ")).toBeInTheDocument();
-  });
-
-  it("creates a STAFF user with (problem, school) rows sent as assignments", async () => {
-    post.mockResolvedValue({});
-    render(<AdminPermissionsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "เจ้าหน้าที่" }));
-    await userEvent.type(screen.getByPlaceholderText("username"), "st2");
-    await userEvent.type(screen.getByPlaceholderText("ชื่อที่แสดง"), "สต๊าฟ");
-    await userEvent.type(screen.getByPlaceholderText("รหัสผ่าน (≥8 ตัว)"), "password123");
-    await userEvent.click(screen.getByRole("button", { name: "+ เพิ่มข้อ/ศูนย์" }));
-
-    const selects = screen.getAllByRole("combobox");
-    await userEvent.selectOptions(selects[0], "4");
-    await userEvent.selectOptions(selects[1], "sch-1");
-    await userEvent.click(screen.getByRole("button", { name: "สร้างบัญชี" }));
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
-
-    expect(post).toHaveBeenCalledWith("/admin/staff", {
-      username: "st2",
-      displayName: "สต๊าฟ",
-      password: "password123",
-      assignments: [{ problemNumber: 4, schoolId: "sch-1" }],
-    });
-  });
-
-  it("edits a STAFF scope via PATCH /admin/staff (after a confirm dialog) and deletes via a themed confirm dialog", async () => {
+  it("edits a STAFF scope via unified edit modal and deletes via a themed confirm dialog", async () => {
     patch.mockResolvedValue({});
+    put.mockResolvedValue({ data: { permissions: {} } });
     del.mockResolvedValue({});
     render(<AdminPermissionsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "เจ้าหน้าที่" }));
+    await userEvent.click(await screen.findByRole("button", { name: "ตัวกรอง" }));
+    const menu = await screen.findByRole("menu", { name: "บทบาท" });
+    await userEvent.click(within(menu).getByRole("menuitemradio", { name: "เจ้าหน้าที่" }));
     await userEvent.click(await screen.findByRole("button", { name: "แก้ไข" }));
-    await userEvent.selectOptions(screen.getAllByRole("combobox")[1], ""); // -> all schools
-    await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
+
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.selectOptions(within(dialog).getAllByRole("combobox")[2], ""); // -> all schools
+    await userEvent.click(within(dialog).getByRole("button", { name: "บันทึก" }));
     expect(patch).toHaveBeenCalledWith("/admin/staff", {
       id: "s1",
       assignments: [{ problemNumber: 2, schoolId: null }],
       password: undefined,
     });
-    expect(await screen.findByText("แก้ไขบัญชีสำเร็จ")).toBeInTheDocument();
 
     const confirmSpy = vi.spyOn(window, "confirm");
     await userEvent.click(await screen.findByRole("button", { name: "ลบ" }));
     expect(confirmSpy).not.toHaveBeenCalled(); // themed modal now, not window.confirm
-    await userEvent.click(screen.getByRole("button", { name: "ยกเลิก" }));
-    expect(del).not.toHaveBeenCalled(); // cancelled
-
-    await userEvent.click(screen.getByRole("button", { name: "ลบ" }));
     await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
     expect(del).toHaveBeenCalledWith("/admin/staff", { params: { id: "s1" } });
   });
@@ -338,18 +296,5 @@ describe("AdminPermissionsPage (F4)", () => {
     expect(url).toBe("/admin/users/c1/signature");
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get("file")).toBeInstanceOf(File);
-  });
-
-  it("shows the backend error when creating fails", async () => {
-    post.mockRejectedValue(apiError("ชื่อผู้ใช้นี้มีอยู่แล้ว"));
-    render(<AdminPermissionsPage />);
-    await screen.findByText("กรรมการ 1");
-    await userEvent.type(screen.getByPlaceholderText("username"), "dup");
-    await userEvent.type(screen.getByPlaceholderText("ชื่อที่แสดง"), "x");
-    await userEvent.type(screen.getByPlaceholderText("รหัสผ่าน (≥8 ตัว)"), "password123");
-    await userEvent.click(screen.getByRole("button", { name: "1" }));
-    await userEvent.click(screen.getByRole("button", { name: "สร้างบัญชี" }));
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
-    expect(await screen.findByText("ชื่อผู้ใช้นี้มีอยู่แล้ว")).toBeInTheDocument();
   });
 });

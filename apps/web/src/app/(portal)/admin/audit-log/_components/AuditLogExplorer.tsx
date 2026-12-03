@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import type { AuditCategory, Role } from "@tmo/contracts";
-import { ChevronDown, Download, ListFilter, Search } from "lucide-react";
+import { ChevronDown, Download, Filter, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/FormControls";
 import { RoleBadge } from "@/components/ui/RoleBadge";
@@ -203,7 +203,7 @@ export function AuditLogExplorer() {
               aria-controls={filterPanelId}
               onClick={() => setFiltersOpen(!filtersOpen)}
             >
-              <ListFilter aria-hidden="true" size={17} />
+              <Filter aria-hidden="true" size={17} />
               {t("audit_filters")}
               {activeFilters.length > 0 && (
                 <span className="rounded bg-background px-1.5 text-xs tabular-nums">{activeFilters.length}</span>

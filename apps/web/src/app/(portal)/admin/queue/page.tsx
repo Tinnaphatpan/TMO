@@ -1,6 +1,6 @@
 "use client";
 
-import { ListOrdered } from "@/components/ui/icons";
+import { Filter, ListOrdered } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -376,7 +376,10 @@ export default function AdminQueuePage() {
         </Button>
 
         <div className="w-full sm:ml-auto sm:w-auto">
-          <label className="mb-1 block text-sm text-ink-500">{t("filter_by_problem")}</label>
+          <label className="mb-1 flex items-center gap-1.5 text-sm text-ink-500">
+            <Filter className="h-3.5 w-3.5" aria-hidden />
+            {t("filter_by_problem")}
+          </label>
           <select
             value={filterProblem}
             onChange={(e) =>

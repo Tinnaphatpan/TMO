@@ -38,6 +38,8 @@ export const AUDIT_ACTION_METADATA: Record<string, AuditActionMeta> = {
   USER_DELETED: { category: 'IDENTITY', severity: 'WARNING' },
   USER_ROLE_CHANGED: { category: 'IDENTITY', severity: 'WARNING' },
   USER_ASSIGNMENT_UPDATED: { category: 'IDENTITY', severity: 'WARNING' },
+  MEMBER_USER_CREATED: { category: 'IDENTITY', severity: 'INFO' },
+  MEMBER_PERMISSIONS_UPDATED: { category: 'IDENTITY', severity: 'WARNING' },
   STUDENTS_IMPORTED: { category: 'IDENTITY', severity: 'INFO' },
   SCHOOL_UPDATED: { category: 'IDENTITY', severity: 'INFO' },
 

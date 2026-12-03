@@ -13,6 +13,10 @@ import { AdminDashboardController } from './admin/admin-dashboard.controller';
 import { GetDashboardUseCase } from './admin/use-cases/get-dashboard.use-case';
 import { AdminPermissionsController } from './admin/admin-permissions.controller';
 import { GetPermissionMatrixUseCase } from './admin/use-cases/get-permission-matrix.use-case';
+import { AdminMemberPermissionsController } from './admin/admin-member-permissions.controller';
+import { GetMemberPermissionsUseCase } from './admin/use-cases/get-member-permissions.use-case';
+import { CreateMemberUserUseCase } from './admin/use-cases/create-member-user.use-case';
+import { UpdateMemberPermissionsUseCase } from './admin/use-cases/update-member-permissions.use-case';
 import { AdminAuditLogController } from './admin/admin-audit-log.controller';
 
 @Module({
@@ -23,6 +27,7 @@ import { AdminAuditLogController } from './admin/admin-audit-log.controller';
     TeamLeaderReportController,
     AdminDashboardController,
     AdminPermissionsController,
+    AdminMemberPermissionsController,
     AdminAuditLogController,
   ],
   providers: [
@@ -31,6 +36,9 @@ import { AdminAuditLogController } from './admin/admin-audit-log.controller';
     GetTeamLeaderReportUseCase,
     GetDashboardUseCase,
     GetPermissionMatrixUseCase,
+    GetMemberPermissionsUseCase,
+    CreateMemberUserUseCase,
+    UpdateMemberPermissionsUseCase,
   ],
 })
 export class ReportingModule {}

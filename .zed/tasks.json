@@ -1,0 +1,32 @@
+[
+  {
+    "label": "1. Run API (port 3333)",
+    "command": "npm",
+    "args": ["run", "dev:api"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "2. Run API Debug (port 3333 + inspector 9229)",
+    "command": "npm",
+    "args": ["--workspace=@tmo/api", "run", "start:debug"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "3. Run Web (port 3000)",
+    "command": "npm",
+    "args": ["run", "dev:web"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "4. Run Web Debug (port 3000 + inspector)",
+    "command": "npm",
+    "args": ["--workspace=@tmo/web", "exec", "--", "next", "dev", "--inspect"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "5. DB Migrate",
+    "command": "npm",
+    "args": ["run", "db:migrate"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]

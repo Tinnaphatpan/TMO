@@ -113,4 +113,11 @@ export class MssqlUsersRepository extends UsersRepository {
       .query<UserRow>(`SELECT ${SELECT_COLUMNS} FROM [User] WHERE Role = @role ORDER BY Username`);
     return result.recordset.map(toEntity);
   }
+
+  async findAll(executor?: Executor): Promise<User[]> {
+    const result = await request(this.exec(executor)).query<UserRow>(
+      `SELECT ${SELECT_COLUMNS} FROM [User] ORDER BY Role, Username`,
+    );
+    return result.recordset.map(toEntity);
+  }
 }

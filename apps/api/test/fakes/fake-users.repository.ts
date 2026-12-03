@@ -64,6 +64,10 @@ export class FakeUsersRepository extends UsersRepository {
   async findAllByRole(role: User['role']): Promise<User[]> {
     return this.users.filter((u) => u.role === role);
   }
+
+  async findAll(): Promise<User[]> {
+    return [...this.users];
+  }
 }
 
 export function makeUser(overrides: Partial<User> = {}): User {
